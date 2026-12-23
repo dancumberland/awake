@@ -306,7 +306,7 @@ sleep_disabled_now() {
 lid_closed() {
   ioreg -r -k AppleClamshellState -d 4 2>/dev/null |
     awk -F'= ' '/"AppleClamshellState"/ {print $2; exit}' |
-    grep -qi 'yes'
+    grep -i 'yes' >/dev/null
 }
 
 # Does a built-in microphone exist right now? True when some audio device
