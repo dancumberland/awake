@@ -107,7 +107,7 @@ For every touched repository:
 3. Prove every owned path or hunk is committed; list unrelated remaining state without treating it as owned failure.
 4. Prove the canonical branch has the expected relationship to upstream.  A workflow that requires push must be exactly synchronized in both directions.
 5. Re-run the outcome check that demonstrates the requested behavior works.
-6. Remove each temporary working copy this unit made once its work is on the default branch (`git worktree remove`, never `--force`).  If the work is still waiting to land, leave the copy in `~/Documents/Work/.worktrees/`; the daily tidy check removes it later.
+6. Release each temporary working copy this unit made once its work is pushed: `python3 ~/.local/share/fleet-watchdog/work_root_hygiene.py --release <path>` (removes it, or queues it if a session is still inside; never `--force`).
 
 For anything needing observation over time, apply `.claude/skills/done/references/continuation.md` before claiming implementation complete. Verify a named agent owner, executable return trigger, actual completed-work signal, due/grace interval, independently scheduled missed-follow-up detector, tested failure/alert/recovery path, monitor-loss coverage and finite evaluation/next disposition. The detector must catch a never-run first follow-up; neither a schedule/configuration timestamp nor a human noticing a missing digest is proof. Preserve outbound/credential/source authority: prepare a concrete approval item where required, retain agent-owned repair/resume state, and label any unverified route uncommissioned. the user must never have to remember, reconstruct evidence or return to start the next phase.
 
@@ -124,6 +124,8 @@ Also verify every affected global artifact, release state, service, integration,
 Scoped completion may pass with disclosed unrelated state only when evidence shows it has no dependency on the outcome.  If dependency is uncertain, treat it as blocking.
 
 ## 7. Report
+
+**Settle the T3 thread (the user, 2026-12-17).**  When the gate passes, the session runs in a T3 Code thread, and the user ran `/done` or `/log-session` himself, call `t3_thread_organize` with `action: "settle"` and no `threadId` just before the final report.  Load the tool first if it is deferred.  T3 settles the thread when the turn ends; nothing is deleted, and a new message brings it back.  Leave the thread open when the gate fails, a question or approval here still needs the user, work or monitoring is still running here, the user asked to keep it open, or this is a subagent or child thread.  If the call fails, say so in one line; it never changes the verdict.  Outside T3 Code, skip this silently.
 
 State the outcome first, then the most important evidence and any preserved unrelated state.  Give two or three concrete next steps only when useful.  Keep git housekeeping out of the report (the user, 2026-12-01): say what changed in plain words, not branches, commits, pull requests or merges, and mention git only when the user must act.
 
