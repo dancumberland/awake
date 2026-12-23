@@ -87,7 +87,7 @@ finish_lease() {
   return "$result"
 }
 lid_closed() {
-  /usr/sbin/ioreg -r -k AppleClamshellState -d 4 | /usr/bin/awk -F'= ' '/"AppleClamshellState"/ {print $2; exit}' | /usr/bin/grep -qi yes
+  /usr/sbin/ioreg -r -k AppleClamshellState -d 4 | /usr/bin/awk -F'= ' '/"AppleClamshellState"/ {print $2; exit}' | /usr/bin/grep -i yes >/dev/null
 }
 mic_present() {
   /usr/sbin/system_profiler -json SPAudioDataType | /usr/bin/awk '
