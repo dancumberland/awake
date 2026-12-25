@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [5.0.0] - 2026-12-24
+## [5.0.0] - 2026-12-25
 
 ### Changed
 - **`awake 1` keeps your Mac awake with the lid open or closed.**  In version 4, you had to add the word `lid`.  You can still type it, and it does the same thing as leaving it out.
