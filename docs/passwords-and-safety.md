@@ -142,11 +142,11 @@ In version 3, `awake 1` also kept your Mac awake with the lid closed.  Now you a
 
 ## Remove everything
 
-Stop Awake first.  If you ran the setup, undo it next, while Awake is still there to do it.  That turns normal sleep back on, and removes the helper, the permission, and the recovery job.  Removing Awake without this step leaves them in place.
+Stop Awake first.  If you ran the setup, undo it next with the second line, while Awake is still there to do it.  That turns normal sleep back on, and removes the helper, the permission, and the recovery job.  Removing Awake without this step leaves them in place.
 
 ```sh
 awake off
-awake uninstall-helper    # only if you ran awake setup
+awake uninstall-helper
 ```
 
 If you installed it with Homebrew:
@@ -166,3 +166,8 @@ sudo rmdir /usr/local/libexec/awake
 If you chose another place with `AWAKE_INSTALL_PREFIX`, use it in place of `/usr/local`.
 
 Two folders of notes and logs stay behind, and you can delete them once everything above has worked: `~/.cache/awake` and, if you ran the setup, `/var/db/com.dancumberland.awake-lid`.
+
+<p><a href="https://dancumberland.com"><picture>
+  <source media="(max-width: 600px)" srcset="../assets/footer-phone.svg">
+  <img src="../assets/footer.svg" width="840" alt="Made by Dan Cumberland.  See more at dancumberland.com.">
+</picture></a></p>

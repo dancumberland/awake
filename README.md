@@ -1,4 +1,9 @@
-<!-- HERO -->
+<p><picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="assets/hero-phone-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-still.svg">
+  <source media="(max-width: 600px)" srcset="assets/hero-phone.svg">
+  <img src="assets/hero.svg" width="840" alt="Awake.  A laptop in a dark room at 2:14 in the morning, with the sun up on its screen.  Its keys spell awake 1 and return.  The screen says your Mac stays awake for an hour.">
+</picture></p>
 
 Type `awake 1` on your Mac, and it stays awake for an hour, with the screen on.  That gives a big download, a backup, or an AI assistant time to finish while you're away from your desk.  When the hour is up, your Mac goes back to sleeping the way it usually does.
 
@@ -8,20 +13,20 @@ Awake is free, and it only works on a Mac.
 
 ## Four ways to use it
 
-<!-- MODES -->
+If you don't have Awake yet, [install it](#install-it) first.
 
-```sh
-awake 1               # stay awake for an hour
-awake 1 unlock        # and don't lock because nobody's touched the keyboard
-awake 1 lid           # stay awake with the lid closed
-awake 1 unlock lid    # both
-```
+<p><picture>
+  <source media="(max-width: 600px)" srcset="assets/ways-phone.svg">
+  <img src="assets/ways.svg" width="840" alt="Four ways to use Awake.  With awake 1 or awake 1 unlock, the Mac and its screen stay on, and you don't need a password to start.  If you shut the lid, the Mac goes to sleep.  With awake 1 lid or awake 1 unlock lid, you can shut the lid.  The Mac stays on with its screen off, and it asks for your password when you start, until you run awake setup once.  Without unlock, the Mac may lock while you're away.  With unlock, it won't lock just because you're away.">
+</picture></p>
 
 The number is hours.  Use `.5` for 30 minutes, or `2`, `8`, or `24`.  If you type `awake` by itself, it asks you how long.
 
+Sleeping and locking are different.  When your Mac goes to sleep, it pauses whatever it was doing.  When it locks, it keeps working, and it asks for your password when you come back.
+
 ## See it run
 
-<!-- DEMO -->
+![A recording of Terminal.  Someone types awake 1, and a sun comes up over the window.  Awake says the Mac will stay awake for an hour, and gives the time it ends.  They type awake status, and it says how much time is left.  They type awake off.  Awake says the Mac can sleep normally now, and the sun goes down.](assets/demo.gif)
 
 You can close the Terminal window, and Awake keeps going until the time is up.  Restarting your Mac ends it.
 
@@ -51,7 +56,10 @@ brew install awake
 
 A Mac laptop goes to sleep when you close it.  Add the word `lid`, and it keeps working.
 
-<!-- LID -->
+<p><picture>
+  <source media="(max-width: 600px)" srcset="assets/lid-phone.svg">
+  <img src="assets/lid.svg" width="840" alt="Three steps.  Set it up once: type awake setup, and enter your Mac password this once.  Shut the lid: type awake 1 lid, and your Mac keeps working for an hour.  Keep it plugged in.  Open it again: if the microphone doesn't come back on, Awake restarts the sound on your Mac.">
+</picture></p>
 
 `lid` changes a sleep setting for the whole computer, so your Mac asks for your password when you start it, and again if you stop it early.  If you'd rather type your password once, run the setup:
 
@@ -67,7 +75,13 @@ After that, `lid` won't ask, and each session can run for up to 24 hours.
 
 ## Usage
 
-<!-- COMMANDS -->
+<p><picture>
+  <source media="(max-width: 600px)" srcset="assets/commands-phone.svg">
+  <img src="assets/commands.svg" width="840" alt="How a command fits together.  Start with awake.  Add a number for how many hours.  Add unlock, and being away won't lock your Mac.  Add lid, and you can shut the lid.  The list under this picture has every command as text.">
+</picture></p>
+
+<details>
+<summary>The same list as text</summary>
 
 | Type this | What it does |
 | --- | --- |
@@ -86,6 +100,8 @@ After that, `lid` won't ask, and each session can run for up to 24 hours.
 | `awake --version` | Tells you which version you have |
 | `awake --help` | Lists everything you can type |
 
+</details>
+
 If you start a new session, it takes the place of the one that's running.  A `lid` session has to be stopped with `awake off` before you can start one without `lid`.
 
 ## What it changes on your Mac
@@ -99,12 +115,11 @@ If you start a new session, it takes the place of the one that's running.  A `li
 
 ## Remove it
 
-```sh
-awake off
-awake uninstall-helper    # only if you ran awake setup
-brew uninstall awake      # only if you installed it with Homebrew
-```
+1. Type `awake off` to stop it.
+2. If you ran `awake setup`, type `awake uninstall-helper`.  Do this before you remove Awake.
+3. If you installed it with Homebrew, type `brew uninstall awake`.  If you used the one line, [these are the files to delete](docs/passwords-and-safety.md#remove-everything).
 
-If you installed it with the one line, [these are the files to delete](docs/passwords-and-safety.md#remove-everything).
-
-<!-- FOOTER -->
+<p><a href="https://dancumberland.com"><picture>
+  <source media="(max-width: 600px)" srcset="assets/footer-phone.svg">
+  <img src="assets/footer.svg" width="840" alt="Made by Dan Cumberland.  See more at dancumberland.com.">
+</picture></a></p>
