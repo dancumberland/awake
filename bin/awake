@@ -1,23 +1,25 @@
 #!/bin/bash
-# awake — keep this Mac awake for N hours; optional lid-close support.
+# awake — keep this Mac awake for N hours, with the lid open or closed.
 #
-#   awake            prompt for hours
-#   awake 1 unlock   prevent idle locking for 1 hour
-#   awake 1 lid      suppress lid sleep; optional one-time setup
-#   awake setup      install the optional fixed-function helper
-#   awake helper-status  check helper availability
-#   awake uninstall-helper  remove the optional helper
+#   awake            ask how many hours
+#   awake 1          stay awake for 1 hour, with the lid open or closed
+#   awake 1 unlock   also prevent idle locking
+#   awake 1 open     only with the lid open; no password, normal lid sleep
+#   awake setup      type your password once instead of each time
+#   awake helper-status  check the setup
+#   awake uninstall-helper  undo the setup
 #   awake off        let the Mac sleep normally again
 #   awake status     show how much awake-time is left
 #   awake --version  print version
 #   awake -h         show this help
 #
-# Keeps the display + system awake without admin access. Add lid to suppress
-# clamshell sleep; only that option needs your Mac password. Survives closing
-# the terminal; does NOT survive a reboot.
+# caffeinate can't stop the sleep that closing the lid causes, so covering the
+# lid takes admin access: a password each time, or once with awake setup. Without
+# it, or on a Mac with no lid, this runs caffeinate alone. Survives closing the
+# terminal; does NOT survive a reboot.
 #
-# Heads up: with the lid closed on battery, the Mac runs full-power with the
-# screen off — it WILL drain the battery. Plug in for long sessions.
+# Heads up: with the lid closed, the Mac runs at full power with the screen off.
+# On battery it WILL drain the battery, and in a bag it can get hot.
 #
 # macOS turns off the built-in mic and camera while the lid is closed. Awake
 # watches for the lid to reopen and restarts the audio service only if the mic
@@ -25,7 +27,7 @@
 
 set -euo pipefail
 
-VERSION="4.1.1"
+VERSION="5.0.0"
 
 STATE="${AWAKE_STATE_DIR:-$HOME/.cache/awake}"
 PIDFILE="$STATE/pid"
@@ -53,47 +55,42 @@ mkdir -p "$STATE"
 
 usage() {
   cat <<'EOF'
-awake — keep this Mac awake for N hours; optional lid-close support.
+awake: keep this Mac awake, with the lid open or closed.
 
-  awake            prompt for hours
-  awake 1 unlock   stay awake and prevent idle locking for 1 hour
-  awake unlock     prompt for hours with idle-lock prevention
-  awake 1          stay awake 1 hour, no password
-  awake 1 lid      suppress lid sleep (password-free after one-time setup)
-  awake 1 unlock lid  combine idle-lock prevention and lid-sleep suppression
-  awake .5         stay awake 30 minutes
-  awake 24         stay awake a full day
-  awake setup      one-time admin setup for password-free lid mode
-  awake helper-status  check the optional installed helper
-  awake uninstall-helper  remove the optional helper (admin required)
-  awake off        let the Mac sleep normally again
-  awake status     show how much awake-time is left
-  awake --version  print version
-  awake -h         show this help
+  awake 1           stay awake for 1 hour
+  awake .5          stay awake for 30 minutes
+  awake 24          stay awake for a day
+  awake 1 unlock    also keep the Mac from locking itself while you're away
+  awake 1 open      only while the lid is open, with no password
+  awake             ask how many hours
+  awake status      show how much time is left
+  awake off         stop now, and let the Mac sleep the way it usually does
 
-Normal awake and unlock sessions need no admin password. Keep the lid open,
-or use macOS closed-display mode with an external display, power, and input
-devices. Add lid for laptop-only lid-sleep suppression; that option needs admin
-access unless the optional one-time setup is installed. Run awake setup once
-after installing with Homebrew, the standalone installer, or a source checkout.
-Helper-backed sessions are limited to 24 hours.
-Combine unlock lid for closed-lid GUI work; verify on your Mac.
-Survives closing the terminal; does NOT survive a reboot.
+  awake setup       type your Mac password once, instead of each time
+  awake helper-status     show whether the setup is done
+  awake uninstall-helper  undo the setup
+  awake --version   print the version
+  awake -h          show this help
 
-Unlock is optional: enter "1 unlock" at the prompt, or run "awake 1 unlock".
-It temporarily pauses the automatic screen saver and restores its previous
-timeout on expiry, replacement, or awake off. Your password settings stay intact.
-Start unlocked. Laptop-only closed-lid GUI control and screenshots passed one
-short physical test with unlock lid; behavior can vary across Macs and apps.
-Manual locks and managed security policies are not bypassed.
+Your password: keeping a closed Mac awake changes a sleep setting for the whole
+computer, so your Mac asks for your password. Run awake setup once, and it won't
+ask again. After the setup, Awake can run for up to 24 hours at a time. If you
+don't type a password, Awake still works, but only while the lid is open.
 
-Heads up: with the lid closed on battery, the Mac runs full-power with the
-screen off — it WILL drain the battery. Plug in for long sessions.
+A closed Mac that's awake runs at full power with its screen off. Plug it in for
+anything long, and keep it out of a bag, because it can get hot. If you'd rather
+have your Mac sleep when you close it, add open, as in awake 1 open.
 
-macOS turns off the built-in mic and camera while the lid is physically closed.
-Awake watches for the lid to reopen. If the built-in mic does not return after a
-short grace period, Awake restarts the Mac audio service automatically. Use an
-external microphone if you need audio input while the lid remains closed.
+unlock pauses the screen saver, and puts your setting back when the time is up.
+Your password settings stay the same. Closing the lid may still lock your Mac.
+
+The built-in microphone and camera are off while the lid is closed. If the
+microphone doesn't come back when you open the lid, Awake restarts your Mac's
+sound to bring it back.
+
+You can close the Terminal window, and Awake keeps going. If you restart your
+Mac, it stops. In version 4, you had to add lid to close the lid. You can still
+type it, and it does the same thing as leaving it out.
 EOF
 }
 
@@ -308,6 +305,12 @@ sleep_disabled_now() {
 lid_closed() {
   ioreg -r -k AppleClamshellState -d 4 2>/dev/null |
     awk -F'= ' '/"AppleClamshellState"/ && !seen { seen = 1; closed = (tolower($2) ~ /yes/) } END { exit !closed }'
+}
+
+# Does this Mac have a lid? Desktops don't report one, so they never need a password.
+has_lid() {
+  ioreg -r -k AppleClamshellState -d 4 2>/dev/null |
+    awk '/"AppleClamshellState"/ { found = 1 } END { exit !found }'
 }
 
 # Does a built-in microphone exist right now? True when some audio device
@@ -531,10 +534,13 @@ status | st)
     until_epoch=$(cat "$UNTILFILE")
     left=$((until_epoch - now))
     if [[ -f "$LIDFILE" ]]; then
-      printf "☕️🔒  Awake for %dh %dm more (until %s) — lid can be closed.\n" \
+      printf "☕️  Awake for %dh %dm more (until %s). You can close the lid.\n" \
+        $((left / 3600)) $(((left % 3600) / 60)) "$(clock "$until_epoch")"
+    elif has_lid; then
+      printf "☕️  Awake for %dh %dm more (until %s). Keep the lid open.\n" \
         $((left / 3600)) $(((left % 3600) / 60)) "$(clock "$until_epoch")"
     else
-      printf "☕️  Awake for %dh %dm more (until %s) — idle only.\n" \
+      printf "☕️  Awake for %dh %dm more (until %s).\n" \
         $((left / 3600)) $(((left % 3600) / 60)) "$(clock "$until_epoch")"
     fi
   else
@@ -546,7 +552,7 @@ status | st)
     echo "⚠️  Sleep is disabled system-wide but no awake session is tracked — run  awake off  to restore normal sleep." >&2
   fi
   if [[ -f "$UNLOCKDIR/ready" ]] && unlock_guard_running && [[ "$(read_saver_timeout || true)" == "0" ]]; then
-    echo "🔓  Idle-lock prevention is active; password settings are unchanged."
+    echo "🔓  It won't lock itself while you're away."
   fi
   report_missing_mic
   exit 0
@@ -562,24 +568,25 @@ status | st)
 esac
 
 # --- start a new awake session ---
-# Accept hours, unlock, and lid in any order, including an interactive line.
+# Accept hours, unlock, open, and lid in any order, including an interactive line.
+# Covering the lid is the default. lid says so out loud, and open turns it off.
 unlock=0
-lid_requested=0
+lid_word=""
 hours=""
 parse_start_args() {
   local arg
   for arg in "$@"; do
     case "$arg" in
-    lid)
-      ((lid_requested == 0)) || die "use lid only once."
-      lid_requested=1
+    lid | open)
+      [[ -z "$lid_word" ]] || die "use lid or open only once."
+      lid_word="$arg"
       ;;
     unlock)
       ((unlock == 0)) || die "use unlock only once."
       unlock=1
       ;;
     *)
-      [[ -z "$hours" ]] || die "please give one positive number of hours, optionally with unlock or lid (e.g. awake 1 unlock)."
+      [[ -z "$hours" ]] || die "please give one positive number of hours, optionally with unlock or open (e.g. awake 1 unlock)."
       hours="$arg"
       ;;
     esac
@@ -589,10 +596,7 @@ parse_start_args "$@"
 if [[ -z "$hours" ]]; then
   echo 'Hours: .5 = 30 minutes · 1 = 1 hour · 2 = 2 hours · 8 = workday · 24 = day'
   if ((unlock == 0)); then
-    echo 'Add unlock to prevent idle locking too, e.g. 1 unlock (keep the lid open).'
-  fi
-  if ((lid_requested == 0)); then
-    echo 'Optional: add lid for laptop-only lid-sleep suppression (one-time setup available).'
+    echo "Add unlock, and it won't lock itself while you're away, e.g. 1 unlock"
   fi
   answer=()
   read -rp "Keep Mac awake for how long? " -a answer || true
@@ -609,30 +613,32 @@ fi
 seconds=$(awk "BEGIN{printf \"%d\", $hours * 3600}")
 ((seconds < 1)) && seconds=1
 
-# Only explicit lid mode authenticates. Ordinary awake/unlock never asks for
-# admin. An old system-wide sleep override needs its own explicit cleanup.
+# Covering the lid needs admin access. open skips it, and so does a Mac without a
+# lid unless somebody typed lid. An old system-wide sleep override needs its own
+# explicit cleanup.
+lid_requested=1
+if [[ "$lid_word" == open ]] || { [[ -z "$lid_word" ]] && ! has_lid; }; then lid_requested=0; fi
 lid_ok=0
 lid_backend=legacy
 if ((lid_requested == 1)) && lid_helper_ready; then
-  ((seconds <= 86400)) || die "helper-backed lid sessions are limited to 24 hours."
+  ((seconds <= 86400)) || die "it can run for up to 24 hours at a time. For longer, add open and keep the lid open, e.g. awake 48 open."
   lid_ok=1
   lid_backend=helper
-  echo "🔓  Using the installed lid helper — no admin password needed."
 elif ((lid_requested == 1)); then
-  echo "🔒  Keeping the lid awake needs admin access (your Mac password)."
+  echo "🔒  Type your Mac password, so you can close the lid. Nothing shows as you type."
   if sudo -v; then
     lid_ok=1
   else
-    echo "    No password given — starting idle-only (closing the lid will still sleep)."
+    echo "    No password, so Awake is starting with the lid open. If you close it, your Mac goes to sleep."
   fi
 elif sleep_disabled_now; then
-  die "sleep is already disabled system-wide. Run awake off once to restore it (admin may be required), then retry this password-free session."
+  die "sleep is already turned off for this Mac. Run awake off once, and then try this again."
 fi
 
 acquire_command_lock || die "another awake command is still running; try again shortly."
 cleanup_stale
 if ((lid_requested == 0)) && sleep_disabled_now; then
-  die "a lid-sleep override is active. Run awake off to restore it before starting a password-free session."
+  die "sleep is already turned off for this Mac. Run awake off once, and then try this again."
 fi
 stop_unlock || exit 1
 stop_caffeinate # replace any caffeinate we already started
@@ -690,19 +696,20 @@ dur=""
 ((m > 0)) && dur="${dur}${m}m"
 [[ -z "$dur" ]] && dur="${seconds}s"
 
+until_clock=$(clock "$(cat "$UNTILFILE")")
 if ((lid_ok == 1)); then
-  printf "☕️🔒  Mac will stay awake for %s (until %s) — lid can be CLOSED.\n" "$dur" "$(clock "$(cat "$UNTILFILE")")"
-  echo "    Built-in mic returns after reopening; use an external mic while closed."
-  echo "    Runs full-power with the screen off — plug in for long sessions."
+  echo "☕️  Your Mac will stay awake for $dur (until $until_clock). You can close the lid."
+  echo "    Keep it plugged in, and out of a bag, because it can get hot."
+elif has_lid; then
+  echo "☕️  Your Mac will stay awake for $dur (until $until_clock). Keep the lid open."
 else
-  printf "☕️  Mac will stay awake for %s (until %s) — no admin password; lid sleep stays normal.\n" "$dur" "$(clock "$(cat "$UNTILFILE")")"
+  echo "☕️  Your Mac will stay awake for $dur (until $until_clock)."
 fi
 if ((unlock == 1)); then
-  echo "🔓  Idle-lock prevention is on for this session; previous timeout restores automatically."
-  if ((lid_ok == 1)); then
-    echo "    Start unlocked; verify closed-lid GUI access on your Mac. Manual locks still work."
-  else
-    echo "    Start unlocked and keep the lid open for GUI agents. Manual locks still work."
-  fi
+  echo "🔓  It won't lock itself while you're away."
+  if ((lid_ok == 1)); then echo "    Closing the lid may still lock it."; fi
 fi
-echo "    Close this terminal freely. Stop early (and restore sleep) with:  awake off"
+echo "    You can close this window. To stop early, type:  awake off"
+if ((lid_ok == 1)) && [[ "$lid_backend" == legacy ]]; then
+  echo "    To type your password just once, type awake off, and then awake setup."
+fi

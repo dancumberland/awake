@@ -1,7 +1,7 @@
 #!/bin/bash
 # Standalone release install; optional root-helper setup remains a separate opt-in.
 set -euo pipefail
-RELEASE=4.1.1
+RELEASE=5.0.0
 PREFIX="${AWAKE_INSTALL_PREFIX:-/usr/local}"
 [[ "$(uname -s)" == Darwin ]] || {
   echo 'awake only runs on macOS.' >&2

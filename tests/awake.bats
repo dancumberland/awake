@@ -80,6 +80,7 @@ if [[ "$1" == -n && "${2:-}" == /Library/PrivilegedHelperTools/com.dancumberland
   esac
   exit 1
 fi
+if [[ "$1" == "-v" && "${FAKE_NO_PASSWORD:-0}" == 1 ]]; then exit 1; fi
 if [[ "$1" == "-v" || "$1" == "-n" ]]; then
   shift || true
   [[ $# -eq 0 ]] && exit 0
@@ -107,6 +108,7 @@ SH
 
   chmod +x "$STUB_BIN"/*
   export PATH="$STUB_BIN:$PATH"
+  stub_lid open # a laptop, unless a test says otherwise
 }
 
 # --- Bug 1: `awake off` restores sleep from LIVE state, not the lid file ---
@@ -188,14 +190,15 @@ SH
   [[ "$output" == *"Awake for"* ]]
 }
 
-# --- explicit lid-close workflow ---
+# --- the lid, covered by default ---
 
-@test "explicit lid mode enables lid-close and records the built-in mic for recovery" {
+@test "plain awake covers the closed lid and records the built-in mic for recovery" {
   stub_mic present
-  run "$AWAKE" 1 lid
+  run "$AWAKE" 1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"lid can be CLOSED"* ]]
-  [[ "$output" == *"Built-in mic returns after reopening"* ]]
+  [[ "$output" == *"You can close the lid"* ]]
+  [[ "$output" == *"out of a bag"* ]]
+  [[ "$output" == *"awake setup"* ]]
   for _ in {1..20}; do
     [[ -f "$CAFFEINATE_LOG" ]] && break
     sleep 0.05
@@ -221,7 +224,7 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"lid can be closed"* ]]
+  [[ "$output" == *"You can close the lid"* ]]
 }
 
 # --- help / version ---
@@ -229,13 +232,13 @@ SH
 @test "--version prints the version and exits 0" {
   run "$AWAKE" --version
   [ "$status" -eq 0 ]
-  [[ "$output" == *"awake 4.1.1"* ]]
+  [[ "$output" == *"awake 5.0.0"* ]]
 }
 
 @test "-h prints help and exits 0" {
   run "$AWAKE" -h
   [ "$status" -eq 0 ]
-  [[ "$output" == *"keep this Mac awake"* ]]
+  [[ "$output" == *"keep this Mac awake, with the lid open or closed"* ]]
 }
 
 @test "--help and help aliases exit 0" {
@@ -332,8 +335,13 @@ SH
   chmod +x "$STUB_BIN/system_profiler"
 }
 
-stub_lid() { # stub_lid open|closed
+stub_lid() { # stub_lid open|closed|none
   local state=No
+  if [[ "$1" == none ]]; then
+    printf '#!/bin/bash\nexit 0\n' >"$STUB_BIN/ioreg"
+    chmod +x "$STUB_BIN/ioreg"
+    return
+  fi
   [[ "$1" == "closed" ]] && state=Yes
   cat >"$STUB_BIN/ioreg" <<SH
 #!/bin/bash
@@ -476,10 +484,10 @@ teardown() {
   stub_mic absent
   run "$AWAKE" 1 unlock
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Idle-lock prevention is on"* ]]
+  [[ "$output" == *"won't lock itself"* ]]
   [ "$(cat "$SAVER_STATE_FILE")" = 0 ]
   run "$AWAKE" status
-  [[ "$output" == *"Idle-lock prevention is active"* ]]
+  [[ "$output" == *"won't lock itself"* ]]
   run "$AWAKE" off
   [ "$status" -eq 0 ]
   [ "$(cat "$SAVER_STATE_FILE")" = 300 ]
@@ -504,7 +512,7 @@ teardown() {
   stub_mic absent
   run bash -c 'printf ".5\n" | "$1" unlock' _ "$AWAKE"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Idle-lock prevention is on"* ]]
+  [[ "$output" == *"won't lock itself"* ]]
   run "$AWAKE" off
   [ "$status" -eq 0 ]
 }
@@ -635,17 +643,52 @@ teardown() {
 }
 
 
-@test "default awake never calls sudo" {
-  run "$AWAKE" 1
+@test "open never calls sudo and leaves lid sleep alone" {
+  run "$AWAKE" 1 open
   [ "$status" -eq 0 ]
-  [[ "$output" == *"no admin password"* ]]
+  [[ "$output" == *"Keep the lid open"* ]]
   [ ! -f "$SUDO_LOG" ]
   [ ! -f "$AWAKE_STATE_DIR/lid" ]
 }
 
-@test "unlock never calls sudo on start or off" {
+@test "typing lid does the same thing as leaving it out" {
+  stub_mic absent
+  run "$AWAKE" 1 lid
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"You can close the lid"* ]]
+  grep -q 'awake-lid-guard 3600 0' "$SUDO_LOG"
+}
+
+@test "lid and open can't be used together" {
+  run "$AWAKE" 1 lid open
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"only once"* ]]
+  [ ! -f "$SUDO_LOG" ]
+}
+
+@test "a Mac without a lid is never asked for a password" {
+  stub_lid none
+  run "$AWAKE" 1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"stay awake for 1h"* ]]
+  [[ "$output" != *"lid"* ]]
+  [ ! -f "$SUDO_LOG" ]
+}
+
+@test "without a password, awake still starts and says to keep the lid open" {
+  export FAKE_NO_PASSWORD=1
+  run "$AWAKE" 1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"If you close it, your Mac goes to sleep"* ]]
+  [[ "$output" == *"Keep the lid open"* ]]
+  [[ "$output" != *"You can close the lid."* ]]
+  [ ! -f "$AWAKE_STATE_DIR/lid" ]
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
+}
+
+@test "unlock with open never calls sudo on start or off" {
   export KEEP_CAFFEINATE=1
-  run "$AWAKE" 1 unlock
+  run "$AWAKE" 1 unlock open
   [ "$status" -eq 0 ]
   [ ! -f "$SUDO_LOG" ]
   run "$AWAKE" off
@@ -653,19 +696,19 @@ teardown() {
   [ ! -f "$SUDO_LOG" ]
 }
 
-@test "interactive normal awake never calls sudo" {
-  run bash -c 'printf "1\n" | "$1"' _ "$AWAKE"
+@test "interactive open never calls sudo" {
+  run bash -c 'printf "1 open\n" | "$1"' _ "$AWAKE"
   [ "$status" -eq 0 ]
   [ ! -f "$SUDO_LOG" ]
 }
 
-@test "lid and unlock can be combined explicitly" {
+@test "unlock covers the lid too" {
   export KEEP_CAFFEINATE=1
   stub_mic absent
-  run "$AWAKE" 1 unlock lid
+  run "$AWAKE" 1 unlock
   [ "$status" -eq 0 ]
-  [[ "$output" == *"lid can be CLOSED"* ]]
-  [[ "$output" == *"Idle-lock prevention is on"* ]]
+  [[ "$output" == *"You can close the lid"* ]]
+  [[ "$output" == *"won't lock itself"* ]]
   grep -q 'sudo -v' "$SUDO_LOG"
   run "$AWAKE" off
   [ "$status" -eq 0 ]
@@ -673,7 +716,7 @@ teardown() {
 
 @test "pre-existing privileged sleep override fails without prompting" {
   echo 1 >"$PMSET_STATE_FILE"
-  run "$AWAKE" 1 unlock
+  run "$AWAKE" 1 unlock open
   [ "$status" -ne 0 ]
   [[ "$output" == *"Run awake off once"* ]]
   [ ! -f "$SUDO_LOG" ]
@@ -682,12 +725,13 @@ teardown() {
 }
 
 
-@test "installed helper starts and stops lid mode without authenticating" {
+@test "after the setup, plain awake covers the lid without authenticating" {
   export FAKE_HELPER_READY=1 KEEP_CAFFEINATE=1
   stub_mic absent
-  run "$AWAKE" 1 unlock lid
+  run "$AWAKE" 1 unlock
   [ "$status" -eq 0 ]
-  [[ "$output" == *"no admin password needed"* ]]
+  [[ "$output" == *"You can close the lid"* ]]
+  [[ "$output" != *"password"* ]]
   grep -q 'awake-lid start 3600 0' "$SUDO_LOG"
   ! grep -q 'sudo -v' "$SUDO_LOG"
   run "$AWAKE" off
@@ -710,9 +754,11 @@ teardown() {
 
 @test "helper duration limit rejects before changing state" {
   export FAKE_HELPER_READY=1
-  run "$AWAKE" 25 lid
+  run "$AWAKE" 25
   [ "$status" -ne 0 ]
-  [[ "$output" == *"limited to 24 hours"* ]]
+  [[ "$output" == *"up to 24 hours"*"open"* ]]
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
   ! grep -q 'awake-lid start' "$SUDO_LOG"
+  run "$AWAKE" 25 open
+  [ "$status" -eq 0 ]
 }

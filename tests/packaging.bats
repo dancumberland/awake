@@ -6,11 +6,11 @@ setup() {
   export AWAKE_STATE_DIR="$BATS_TEST_TMPDIR/state"
   export PACKAGE_SUDO_LOG="$BATS_TEST_TMPDIR/sudo.log"
   export PACKAGE_FIXTURE="$BATS_TEST_TMPDIR/release.tgz"
-  mkdir -p "$AWAKE_INSTALL_PREFIX" "$BATS_TEST_TMPDIR/stubs" "$BATS_TEST_TMPDIR/awake-4.1.1/bin" "$BATS_TEST_TMPDIR/awake-4.1.1/libexec" "$BATS_TEST_TMPDIR/awake-4.1.1/scripts"
-  cp "$REPO/bin/awake" "$BATS_TEST_TMPDIR/awake-4.1.1/bin/awake"
-  cp "$REPO/libexec/awake-lid-helper" "$BATS_TEST_TMPDIR/awake-4.1.1/libexec/awake-lid-helper"
-  cp "$REPO/scripts/setup-lid-helper.sh" "$BATS_TEST_TMPDIR/awake-4.1.1/scripts/setup-lid-helper.sh"
-  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-4.1.1
+  mkdir -p "$AWAKE_INSTALL_PREFIX" "$BATS_TEST_TMPDIR/stubs" "$BATS_TEST_TMPDIR/awake-5.0.0/bin" "$BATS_TEST_TMPDIR/awake-5.0.0/libexec" "$BATS_TEST_TMPDIR/awake-5.0.0/scripts"
+  cp "$REPO/bin/awake" "$BATS_TEST_TMPDIR/awake-5.0.0/bin/awake"
+  cp "$REPO/libexec/awake-lid-helper" "$BATS_TEST_TMPDIR/awake-5.0.0/libexec/awake-lid-helper"
+  cp "$REPO/scripts/setup-lid-helper.sh" "$BATS_TEST_TMPDIR/awake-5.0.0/scripts/setup-lid-helper.sh"
+  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-5.0.0
   cat >"$BATS_TEST_TMPDIR/stubs/curl" <<'SH'
 #!/bin/bash
 while [[ $# -gt 0 ]]; do
@@ -37,7 +37,7 @@ SH
   [ ! -f "$PACKAGE_SUDO_LOG" ]
   run "$AWAKE_INSTALL_PREFIX/bin/awake" --version
   [ "$status" -eq 0 ]
-  [[ "$output" == *"awake 4.1.1"* ]]
+  [[ "$output" == *"awake 5.0.0"* ]]
   run "$AWAKE_INSTALL_PREFIX/bin/awake" setup
   [ "$status" -eq 0 ]
   grep -q "$AWAKE_INSTALL_PREFIX/libexec/awake/setup-lid-helper.sh install" "$PACKAGE_SUDO_LOG"
@@ -66,8 +66,8 @@ SH
 }
 
 @test "incomplete release cannot replace an existing command" {
-  rm "$BATS_TEST_TMPDIR/awake-4.1.1/libexec/awake-lid-helper"
-  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-4.1.1
+  rm "$BATS_TEST_TMPDIR/awake-5.0.0/libexec/awake-lid-helper"
+  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-5.0.0
   mkdir "$AWAKE_INSTALL_PREFIX/bin"
   echo original >"$AWAKE_INSTALL_PREFIX/bin/awake"
   run "$REPO/install.sh"
