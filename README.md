@@ -75,7 +75,7 @@ If you'd rather not type your password each time, you can run the setup.  If Awa
 awake setup
 ```
 
-Nothing shows on the screen as you type your password.  The setup can take up to half a minute, and it prints several lines.  When you see one that starts with `Installed for`, it worked.  After that, Awake won't ask for your password, and it can run for up to 24 hours at a time.  If the setup stops with a message, [look here](docs/passwords-and-safety.md#if-the-setup-stops).  If you ran the setup before version 5, [replace the helper it added](docs/passwords-and-safety.md#updating).
+Nothing shows on the screen as you type your password.  The setup can take up to half a minute, and it prints several lines.  When you see one that starts with `Installed for`, it worked.  After that, Awake won't ask for your password, and it can keep a closed Mac awake for up to 24 hours at a time.  If the setup stops with a message, [look here](docs/passwords-and-safety.md#if-the-setup-stops).  If you ran the setup before version 5, [replace the helper it added](docs/passwords-and-safety.md#updating).
 
 - **Plug it in, and keep it out of a bag.**  A closed Mac that's awake runs at full power, so it can get hot and use up its battery.  Awake doesn't check your battery or how hot your Mac is.
 - **Closing the lid may still lock your Mac,** even with `unlock`.  It keeps working while it's locked.

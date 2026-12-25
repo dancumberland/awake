@@ -77,7 +77,7 @@ if [[ "$1" == -n && "${2:-}" == /Library/PrivilegedHelperTools/com.dancumberland
   [[ "${FAKE_HELPER_READY:-0}" == 1 ]] || exit 1
   case "${3:-}" in
   status) echo "awake-lid-helper ${FAKE_HELPER_VERSION:-1.0.1}"; echo 'lease inactive'; exit 0 ;;
-  start) echo 1 >"$PMSET_STATE_FILE"; exit 0 ;;
+  start) echo 1 >"$PMSET_STATE_FILE"; touch "$PMSET_STATE_FILE.started"; /bin/sleep "${FAKE_HELPER_START_SECONDS:-0}"; exit 0 ;;
   stop) [[ "${FAKE_HELPER_STOP_FAILS:-0}" == 0 ]] || exit 1; echo 0 >"$PMSET_STATE_FILE"; exit 0 ;;
   esac
   exit 1
@@ -928,6 +928,9 @@ no_guard_left() {
   run "$AWAKE" 1
   [ "$status" -ne 0 ]
   [[ "$output" == *"nothing changed"* ]] || return 1
+  run "$AWAKE" off
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"An earlier run is still on"* ]] || return 1
   unset FAKE_NO_PASSWORD
   run "$AWAKE" off
   [ "$status" -eq 0 ]
@@ -969,6 +972,93 @@ no_guard_left() {
     [ ! -f "$AWAKE_STATE_DIR/pid" ]
     [ ! -f "$AWAKE_STATE_DIR/lid" ]
   done
+}
+
+@test "Control-C still cleans up when the output has nowhere to go" {
+  export FAKE_GUARD=slow KEEP_CAFFEINATE=1
+  stub_mic absent
+  mkfifo "$BATS_TEST_TMPDIR/pipe"
+  /bin/sleep 60 <"$BATS_TEST_TMPDIR/pipe" 3>&- &
+  reader=$!
+  perl -e 'setpgrp; $SIG{INT} = "DEFAULT"; exec @ARGV' "$AWAKE" 1 >"$BATS_TEST_TMPDIR/pipe" 2>&1 3>&- &
+  starting=$!
+  for _ in {1..100}; do
+    [[ -f "$GUARD_PIDS" ]] && break
+    sleep 0.05
+  done
+  kill "$reader"
+  wait "$reader" 2>/dev/null || true
+  kill -INT "-$starting"
+  wait "$starting" || true
+  sleep 1.2
+  no_guard_left
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
+  [ ! -f "$AWAKE_STATE_DIR/pid" ]
+  [ ! -f "$AWAKE_STATE_DIR/lid" ]
+}
+
+@test "Control-C while a new run replaces an earlier one stops both, and says so" {
+  export KEEP_CAFFEINATE=1 FAKE_GUARD=real AWAKE_LID_POLL_SECONDS=2 # slow to leave
+  stub_mic absent
+  run "$AWAKE" 1 unlock
+  [ "$status" -eq 0 ]
+  read -r caffeine _ <"$AWAKE_STATE_DIR/pid"
+  perl -e 'setpgrp; $SIG{INT} = "DEFAULT"; exec @ARGV' "$AWAKE" 1 >"$BATS_TEST_TMPDIR/out" 2>&1 3>&- &
+  starting=$!
+  for _ in {1..100}; do
+    if grep -q 'awake-lid-release' "$SUDO_LOG"; then break; fi
+    sleep 0.05
+  done
+  kill -INT "-$starting"
+  wait "$starting" || true
+  grep -q "stopped, so Awake isn't on" "$BATS_TEST_TMPDIR/out"
+  if kill -0 "$caffeine" 2>/dev/null; then return 1; fi
+  no_guard_left
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
+  [ "$(cat "$SAVER_STATE_FILE")" = 300 ]
+}
+
+@test "closing the window while awake is starting lets it finish" {
+  export FAKE_GUARD=slow KEEP_CAFFEINATE=1
+  stub_mic absent
+  perl -e 'setpgrp; exec @ARGV' "$AWAKE" 1 unlock >"$BATS_TEST_TMPDIR/out" 2>&1 3>&- &
+  starting=$!
+  for _ in {1..100}; do
+    [[ -f "$GUARD_PIDS" ]] && break
+    sleep 0.05
+  done
+  kill -HUP "-$starting"
+  wait "$starting"
+  [ "$(cat "$PMSET_STATE_FILE")" = 1 ]
+  run "$AWAKE" status
+  [[ "$output" == *"You can close the lid"* ]] || return 1
+  [[ "$output" == *"won't lock itself"* ]] || return 1
+  run "$AWAKE" off
+  [ "$status" -eq 0 ]
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
+  no_guard_left
+}
+
+@test "Control-C never says Awake is off when the Mac won't say whether sleep is" {
+  export FAKE_HELPER_READY=1 FAKE_HELPER_START_SECONDS=0.6 FAKE_PMSET_SILENT=1 KEEP_CAFFEINATE=1
+  stub_mic absent
+  perl -e 'setpgrp; $SIG{INT} = "DEFAULT"; exec @ARGV' "$AWAKE" 1 >"$BATS_TEST_TMPDIR/out" 2>&1 3>&- &
+  starting=$!
+  for _ in {1..100}; do
+    [[ -f "$PMSET_STATE_FILE.started" ]] && break
+    sleep 0.05
+  done
+  kill -INT "-$starting"
+  wait "$starting" || true
+  if grep -q "isn't on" "$BATS_TEST_TMPDIR/out"; then return 1; fi
+  grep -q "couldn't check whether normal sleep is back on" "$BATS_TEST_TMPDIR/out"
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ] # it still stopped the helper
+  # open can't settle this without a password, so it sends you to awake off.
+  : >"$SUDO_LOG"
+  run "$AWAKE" 1 open
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Type awake off"* ]] || return 1
+  [ ! -s "$SUDO_LOG" ]
 }
 
 @test "no answer about the sleep setting never counts as normal sleep" {

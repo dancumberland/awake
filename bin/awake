@@ -74,8 +74,9 @@ awake: keep this Mac awake, with the lid open or closed.
 
 To keep a closed Mac awake, Awake changes a sleep setting for the whole computer,
 so your Mac asks for your password. Type awake setup once, and it won't ask each
-time. After the setup, Awake can run for up to 24 hours at a time. If you don't
-type a password, Awake still works, but only while the lid is open.
+time. After the setup, Awake can keep a closed Mac awake for up to 24 hours at a
+time. If you don't type a password, Awake still works, but only while the lid is
+open.
 
 A closed Mac that's awake uses up its battery, and it can get hot. Plug it in, and
 keep it out of a bag. If you'd rather have your Mac sleep when you close it, type
@@ -214,12 +215,12 @@ stop_unlock() {
       sleep 0.1
     done
     if unlock_guard_running; then
-      echo "awake: unlock is still on, so your screen saver setting hasn't been put back yet. Type awake off again." >&2
+      echo "awake: unlock is still on, so your screen saver setting hasn't been put back yet. To try again, type awake off." >&2
       return 1
     fi
   fi
   restore_unlock || {
-    echo "awake: Awake couldn't put your screen saver setting back. It kept a record of the setting, so type awake off again." >&2
+    echo "awake: Awake couldn't put your screen saver setting back. It kept a record of the setting. To try again, type awake off." >&2
     return 1
   }
   rm -f "$UNLOCKDIR/ready" "$UNLOCKDIR/restored" "$UNLOCKDIR/pid" "$UNLOCKDIR/original" "$UNLOCKDIR/supervised"
@@ -494,11 +495,14 @@ restore_lid_if_needed() {
       sudo env AWAKE_STATE_DIR="$STATE" "$SCRIPT_PATH" awake-lid-release || true
     fi
     setting=$(sleep_setting)
-    if [[ "$setting" == 1 ]] || lid_guard_running; then
-      echo "⚠️  Awake couldn't turn normal sleep back on. Type awake off again." >&2
+    if [[ "$setting" == 1 ]]; then
+      echo "⚠️  Awake couldn't turn normal sleep back on. To try again, type awake off." >&2
+      return 1
+    elif lid_guard_running; then
+      echo "⚠️  An earlier run is still on. To stop it, type awake off, and then enter your password." >&2
       return 1
     elif [[ -z "$setting" ]]; then
-      echo "⚠️  Awake couldn't check whether normal sleep is back on. Type awake off again." >&2
+      echo "⚠️  Awake couldn't check whether normal sleep is back on. To try again, type awake off." >&2
       return 1
     fi
   fi
@@ -684,6 +688,8 @@ refuse_if_lid_is_held() {
     die "sleep is already turned off for this Mac. Type awake off, and then try this again."
   elif lid_guard_running; then
     die "an earlier run is still on. Type awake off, and then try this again."
+  elif [[ -f "$LIDFILE" && -z "$(sleep_setting)" ]]; then
+    die "Awake couldn't check the sleep setting. Type awake off, and then try this again."
   fi
 }
 
@@ -693,7 +699,7 @@ if [[ "$lid_word" == open ]] || ! has_lid; then lid_requested=0; fi
 lid_ok=0
 lid_backend=legacy
 if ((lid_requested == 1)) && lid_helper_ready; then
-  ((seconds <= 86400)) || die "after the setup, Awake can run for up to 24 hours at a time. For longer, add open and keep the lid open, e.g. awake 48 open."
+  ((seconds <= 86400)) || die "after the setup, Awake can keep a closed Mac awake for up to 24 hours at a time. For longer, add open and keep the lid open, e.g. awake 48 open."
   lid_ok=1
   lid_backend=helper
 elif ((lid_requested == 1)); then
@@ -715,6 +721,26 @@ fi
 acquire_command_lock || die "another awake command is still running; try again shortly."
 cleanup_stale
 if ((lid_requested == 0)); then refuse_if_lid_is_held; fi
+# If somebody presses Control-C from here on, stop everything, including an
+# earlier run that this one is replacing. The jobs below ignore Control-C, so
+# without this, Awake would stay on silently. Whatever it prints to may already
+# be gone, so a failed message must not end the cleanup.
+guard_job=""
+cancel_start() {
+  trap '' INT TERM PIPE
+  set +e
+  echo
+  # The guard may not have its own name yet, so the search below could miss it.
+  if [[ -n "$guard_job" ]]; then kill "$guard_job" 2>/dev/null; fi
+  stop_unlock
+  stop_caffeinate
+  restore_lid_if_needed || exit 1
+  rm -f "$MICFILE"
+  die "stopped, so Awake isn't on."
+}
+trap cancel_start INT TERM
+trap '' HUP # closing the window never stops Awake, so let a start finish, too
+
 # Turn sleep back on from an earlier run first. If that fails, stop here, while
 # the earlier run is still whole.
 restore_lid_if_needed || exit 1
@@ -731,22 +757,6 @@ if ((lid_ok == 1)) && builtin_mic_present; then
   mic_expected=1
 fi
 
-# If somebody presses Control-C from here on, stop everything that has started.
-# The jobs below ignore Control-C, so without this, Awake would stay on silently.
-guard_job=""
-cancel_start() {
-  trap '' INT TERM HUP
-  echo
-  # The guard may not have its own name yet, so the search below could miss it.
-  if [[ -n "$guard_job" ]]; then kill "$guard_job" 2>/dev/null || true; fi
-  stop_unlock || true
-  stop_caffeinate
-  restore_lid_if_needed || exit 1
-  rm -f "$MICFILE"
-  die "stopped, so Awake isn't on."
-}
-trap cancel_start INT TERM HUP
-
 nohup caffeinate -dimsu -t "$seconds" >/dev/null 2>&1 &
 printf '%s %s\n' "$!" "$seconds" >"$PIDFILE"
 disown "$!" 2>/dev/null || true # so bash doesn't report it when Awake stops it
@@ -757,9 +767,13 @@ if ((lid_ok == 1)); then
   # repairs a missing built-in mic, and restores sleep when the timer ends.
   # The subcommand name lets `awake off` find and stop it. nohup lets it survive
   # closing this terminal.
+  # Leave the marker before sleep goes off, so if this is cut short, or the Mac
+  # stops answering, awake off still knows there's something to undo.
+  echo "$(($(date +%s) + seconds))" >"$LIDFILE"
   if [[ "$lid_backend" == helper ]]; then
     if ! sudo -n "$LID_HELPER" start "$seconds" "$mic_expected"; then
       stop_caffeinate
+      restore_lid_if_needed || exit 1
       die "Awake's helper couldn't start, so Awake isn't on."
     fi
   else
@@ -774,25 +788,24 @@ if ((lid_ok == 1)); then
     done
     if ! sleep_disabled_now; then
       sudo -n env AWAKE_STATE_DIR="$STATE" "$SCRIPT_PATH" awake-lid-release >/dev/null 2>&1 || true
+      if [[ "$(sleep_setting)" == 0 ]] && ! lid_guard_running; then rm -f "$LIDFILE"; fi
       lid_ok=0
       rm -f "$MICFILE"
-      echo "⚠️  Awake couldn't change the sleep setting, so your Mac goes to sleep if you close the lid."
-      echo "    The setup may fix that. Type awake off, and then awake setup."
+      # The window may be gone, and that must not end the start halfway.
+      echo "⚠️  Awake couldn't change the sleep setting, so your Mac goes to sleep if you close the lid." || true
+      echo "    The setup may fix that. Type awake off, and then awake setup." || true
     fi
   fi
 fi
-if ((lid_ok == 1)); then echo "$(($(date +%s) + seconds))" >"$LIDFILE"; fi
 
 if ((unlock == 1)); then
   if ! start_unlock; then
     stop_unlock || true
     stop_caffeinate
     restore_lid_if_needed || true
-    die "unlock couldn't start, so Awake stopped. The details are in $STATE/unlock.log."
+    die "unlock couldn't start, so Awake stopped. There may be more details in $STATE/unlock.log."
   fi
 fi
-
-trap - INT TERM HUP
 
 h=$((seconds / 3600))
 m=$(((seconds % 3600) / 60))
@@ -810,6 +823,7 @@ elif has_lid; then
 else
   echo "☕️  Your Mac will stay awake for $dur (until $until_clock)."
 fi
+trap - INT TERM # Awake is on, and it has said so
 if ((unlock == 1)); then
   echo "🔓  Your Mac won't lock itself while you're away."
   if ((lid_ok == 1)); then echo "    Closing the lid may still lock it."; fi
