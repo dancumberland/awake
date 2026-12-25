@@ -74,7 +74,7 @@ echo "sudo $*" >>"$SUDO_LOG"
 if [[ "$1" == -n && "${2:-}" == /Library/PrivilegedHelperTools/com.dancumberland.awake-lid ]]; then
   [[ "${FAKE_HELPER_READY:-0}" == 1 ]] || exit 1
   case "${3:-}" in
-  status) echo 'awake-lid-helper 1.0.0'; exit 0 ;;
+  status) echo 'awake-lid-helper 1.0.1'; exit 0 ;;
   start) echo 1 >"$PMSET_STATE_FILE"; exit 0 ;;
   stop) echo 0 >"$PMSET_STATE_FILE"; exit 0 ;;
   esac
@@ -229,7 +229,7 @@ SH
 @test "--version prints the version and exits 0" {
   run "$AWAKE" --version
   [ "$status" -eq 0 ]
-  [[ "$output" == *"awake 4.1.0"* ]]
+  [[ "$output" == *"awake 4.1.1"* ]]
 }
 
 @test "-h prints help and exits 0" {

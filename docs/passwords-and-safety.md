@@ -57,7 +57,7 @@ If you've started `caffeinate` yourself with the same options Awake uses, typing
 
 ## The one-time setup
 
-Use `awake 1 lid` once before you run the setup, and wait until the time is up or type `awake off`.
+If `lid` is on, type `awake off` before you run the setup.
 
 `awake setup` adds a small helper and gives your account permission to do three things without a password: start a `lid` session of up to 24 hours, stop your own session, and ask for its status.  The permission doesn't cover any other command, and you still need your password to change sleep settings yourself.
 
@@ -78,17 +78,11 @@ The setup doesn't work if your account's short name has a dot in it, such as `ja
 
 ### If the setup stops
 
-If it says `sleep is already disabled`, type `awake 1 lid`, then `awake off`, and then try the setup again.
-
-If it says `unsafe or missing directory: /Library/PrivilegedHelperTools`, your Mac may not have that folder yet.  This line makes it.  Then try the setup again.
-
-```sh
-sudo mkdir -m 755 /Library/PrivilegedHelperTools
-```
+If it says `sleep is already disabled`, type `awake off`, and then try the setup again.  If you have a version older than 4.1.1, [update it](#updating) first, because older versions could say this by mistake on a Mac that hadn't used `lid` yet.
 
 If it says `existing file retained`, an earlier setup is still there.  Type `awake uninstall-helper`, and then try the setup again.
 
-Updating Awake doesn't change a helper that's already there.  To replace it, run `awake uninstall-helper`, and then `awake setup`.
+Updating Awake doesn't change a helper that's already there.  If you ran the setup before version 4.1.1, replace the helper once.  Type `awake uninstall-helper`, and then `awake setup`.  To check, type `awake helper-status`, and it should say `awake-lid-helper 1.0.1`.
 
 ## If something goes wrong
 
@@ -129,13 +123,15 @@ A closed Mac that's awake runs at full power with the screen off, so plug it in 
 
 Your Mac turns off its built-in microphone when you close the lid.  [On newer laptops, Apple builds that into the hardware](https://support.apple.com/guide/security/hardware-microphone-disconnect-secbbd20b00b/web), so no program can turn it back on while the lid is closed.  The camera is covered, so it can't see anything.  A microphone you plug in can keep working.
 
-The built-in microphone usually comes back when you open the lid, but once in a while it doesn't.  Type `awake status` to check.  If you used `lid` and the microphone is missing, Awake tells you, and gives you this line to type:
+The built-in microphone usually comes back when you open the lid, but once in a while it doesn't.  If a `lid` session is still running, Awake checks about four seconds after you open the lid.  If the microphone is missing, Awake restarts your Mac's sound to bring it back, which cuts the sound for a moment.
+
+If it's still missing, or the session was already over, type `awake status`.  Awake tells you, and gives you this line to type:
 
 ```sh
 sudo killall coreaudiod
 ```
 
-It restarts your Mac's sound, and it asks for your password.  Run it between calls, because it cuts the sound for a moment.  Awake sometimes does this for you a few seconds after you open the lid, while a `lid` session is still running.
+It restarts your Mac's sound, and it asks for your password.  Run it between calls, because this cuts the sound for a moment, too.
 
 ## Updating
 
@@ -148,6 +144,8 @@ awake --version
 ```
 
 If you installed it without Homebrew, go back to [Install it](../README.md#install-it) and run the same line again.
+
+If you've run `awake setup`, updating doesn't replace the helper it added.  Version 4.1.1 repaired that helper, so if yours is older, type `awake uninstall-helper`, and then `awake setup`.
 
 In version 3, `awake 1` also kept your Mac awake with the lid closed.  Now you add the word `lid` for that.
 

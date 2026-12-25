@@ -67,7 +67,7 @@ A Mac laptop goes to sleep when you close it.  Add the word `lid`, and it keeps 
 
 `lid` changes a sleep setting for the whole computer, so your Mac asks for your password when you type `awake 1 lid`, and again if you stop it early.  Before you close the lid, check that Awake says `lid can be CLOSED`.
 
-If you'd rather not type your password each time, you can run the setup.  Use `awake 1 lid` once first, and wait until the time is up or type `awake off`.  Then type this:
+If you'd rather not type your password each time, you can run the setup.  If `lid` is on, type `awake off` first.  Then type this:
 
 ```sh
 awake setup
@@ -77,7 +77,7 @@ Nothing shows on the screen as you type your password.  After that, `lid` won't 
 
 - **Plug it in, and keep it out of a bag.**  A closed Mac that's awake runs at full power, so it can get hot and use up its battery.  Awake doesn't check your battery or how hot your Mac is.
 - **Closing the lid may still lock your Mac,** even with `unlock`.  It keeps working while it's locked.
-- **Your Mac turns off its built-in microphone while the lid is closed.**  Plug in another microphone if you need to record.  If the built-in one doesn't come back when you open the lid, type `awake status`, and it gives you a line to type that restarts your Mac's sound.
+- **Your Mac turns off its built-in microphone while the lid is closed.**  Plug in another microphone if you need to record.  If the built-in one doesn't come back when you open the lid, Awake restarts your Mac's sound to bring it back, as long as its time isn't up.  If it's still missing after that, type `awake status`, and it gives you a line to type.
 - **If your Mac restarts or crashes while `lid` is on,** open Terminal and type `awake off`.  If you haven't run the setup, your Mac may not go to sleep until you type `awake off`.
 
 <a id="usage"></a>

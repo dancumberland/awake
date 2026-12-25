@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [4.1.1] - 2026-12-24
+
+### Fixed
+- Awake brings the built-in microphone back when you open the lid during a `lid` session.  Its lid check stopped reading too early and almost always took a closed lid for an open one, so the repair hardly ever ran.
+- `awake setup` works on a Mac that has never turned sleep off.  Those Macs don't list the setting, and setup stopped with "sleep is already disabled."
+- `awake setup` makes `/Library/PrivilegedHelperTools` if your Mac doesn't have it yet.
+- If you type `awake` and press Return without an answer, it asks for a number of hours.  It used to print a raw error.
+
+### If you ran `awake setup` before this version
+Updating doesn't replace the helper.  Type `awake uninstall-helper`, and then `awake setup`.  After that, `awake helper-status` says `awake-lid-helper 1.0.1`.
+
 ## [4.1.0] - 2026-10-31
 
 ### Added

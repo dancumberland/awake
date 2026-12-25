@@ -17,6 +17,8 @@ fail() {
   echo "awake setup: $*" >&2
   exit 1
 }
+# A Mac that has never turned sleep off doesn't list SleepDisabled, which means 0.
+sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ { v = $2 } END { print v + 0 }'; }
 secure_parent() {
   local path="$1" owner mode
   [[ -d "$path" && ! -L "$path" ]] || fail "unsafe or missing directory: $path"
@@ -28,6 +30,10 @@ secure_parent() {
 }
 [[ $EUID -eq 0 ]] || fail "run with sudo for the one-time install or uninstall"
 [[ $# -eq 1 ]] || fail "usage: setup-lid-helper.sh install|uninstall"
+# macOS creates this folder only when an app first needs it.
+if [[ "$1" == install && ! -e /Library/PrivilegedHelperTools && ! -L /Library/PrivilegedHelperTools ]]; then
+  /usr/bin/install -d -o root -g wheel -m 755 /Library/PrivilegedHelperTools
+fi
 secure_parent /Library/PrivilegedHelperTools
 secure_parent /Library/LaunchDaemons
 secure_parent /private/etc/sudoers.d
@@ -49,7 +55,7 @@ fi
 ACCOUNT=$(/usr/bin/id -un "$SUDO_UID")
 [[ "$ACCOUNT" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || fail "account name cannot be represented safely in the narrow sudo rule"
 [[ -f "$SOURCE" && ! -L "$SOURCE" ]] || fail "helper source is missing or a symlink"
-[[ "$(/usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ {print $2; exit}')" == 0 ]] || fail "sleep is already disabled; run awake off before setup"
+[[ "$(sleep_disabled)" == 0 ]] || fail "sleep is already disabled; run awake off before setup"
 for path in "$HELPER" "$RULE" "$PLIST"; do
   [[ ! -e "$path" && ! -L "$path" ]] || fail "existing file retained: $path (uninstall the old setup before replacement)"
 done
@@ -105,7 +111,7 @@ installed=1
 "$HELPER" start 2 0
 /bin/sleep 3
 "$HELPER" recover
-[[ "$(/usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ {print $2; exit}')" == 0 ]] || fail "expiry restoration failed"
+[[ "$(sleep_disabled)" == 0 ]] || fail "expiry restoration failed"
 "$HELPER" start 30 0
 TEST_PID=$(/bin/cat "$STATE/pid")
 TEST_TOKEN=$(/bin/cat "$STATE/token")
@@ -117,7 +123,7 @@ for ((attempt = 0; attempt < 15; attempt++)); do
   /bin/sleep 1
 done
 [[ ! -f "$STATE/token" ]] || fail "scheduled watchdog did not recover the killed worker"
-[[ "$(/usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ {print $2; exit}')" == 0 ]] || fail "killed-worker restoration failed"
+[[ "$(sleep_disabled)" == 0 ]] || fail "killed-worker restoration failed"
 /usr/bin/grep -q 'RECOVERY: ended, missing, or previous-boot guard detected' "$STATE/events.log" || fail "watchdog event receipt is missing"
 echo "Verified: timed expiry and actual scheduled killed-worker recovery; normal sleep restored."
 printf 'uid=%s\nhelper_sha256=%s\n' "$SUDO_UID" "$(/usr/bin/shasum -a 256 "$HELPER" | /usr/bin/awk '{print $1}')" >"$STATE/installed"

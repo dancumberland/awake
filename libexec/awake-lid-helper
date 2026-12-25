@@ -15,7 +15,8 @@ fail() {
 }
 now() { /bin/date +%s; }
 boot_id() { /usr/sbin/sysctl -n kern.boottime; }
-sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ {print $2; exit}'; }
+# A Mac that has never turned sleep off doesn't list SleepDisabled, which means 0.
+sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ { v = $2 } END { print v + 0 }'; }
 set_sleep() { /usr/bin/pmset -a disablesleep "$1"; }
 log_event() {
   printf '%s %s\n' "$(/bin/date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >>"$STATE/events.log" || true
@@ -87,7 +88,7 @@ finish_lease() {
   return "$result"
 }
 lid_closed() {
-  /usr/sbin/ioreg -r -k AppleClamshellState -d 4 | /usr/bin/awk -F'= ' '/"AppleClamshellState"/ {print $2; exit}' | /usr/bin/grep -i yes >/dev/null
+  /usr/sbin/ioreg -r -k AppleClamshellState -d 4 | /usr/bin/awk -F'= ' '/"AppleClamshellState"/ && !seen { seen = 1; closed = (tolower($2) ~ /yes/) } END { exit !closed }'
 }
 mic_present() {
   /usr/sbin/system_profiler -json SPAudioDataType | /usr/bin/awk '
@@ -219,7 +220,7 @@ main() {
       fail "watchdog is not loaded"
       return 1
     }
-    echo "awake-lid-helper 1.0.0"
+    echo "awake-lid-helper 1.0.1"
     if [[ -f "$STATE/token" ]]; then echo "lease active until $(field deadline)"; else echo "lease inactive"; fi
     ;;
   recover)

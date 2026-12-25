@@ -25,7 +25,7 @@
 
 set -euo pipefail
 
-VERSION="4.1.0"
+VERSION="4.1.1"
 
 STATE="${AWAKE_STATE_DIR:-$HOME/.cache/awake}"
 PIDFILE="$STATE/pid"
@@ -302,11 +302,11 @@ sleep_disabled_now() {
 }
 
 # Is the lid shut right now? macOS turns the built-in mic and camera off while
-# it is, so this tells the mic check whether a missing mic is expected.
+# it is, so this tells the mic check whether a missing mic is expected. Read the
+# whole listing: stopping early kills ioreg, and pipefail then reports "open".
 lid_closed() {
   ioreg -r -k AppleClamshellState -d 4 2>/dev/null |
-    awk -F'= ' '/"AppleClamshellState"/ {print $2; exit}' |
-    grep -i 'yes' >/dev/null
+    awk -F'= ' '/"AppleClamshellState"/ && !seen { seen = 1; closed = (tolower($2) ~ /yes/) } END { exit !closed }'
 }
 
 # Does a built-in microphone exist right now? True when some audio device
@@ -591,7 +591,8 @@ if [[ -z "$hours" ]]; then
     echo 'Optional: add lid for laptop-only lid-sleep suppression (one-time setup available).'
   fi
   read -rp "Keep Mac awake for how long? " -a answer || true
-  parse_start_args "${answer[@]}"
+  # macOS's bash calls an empty answer an error under set -u, so ask first.
+  ((${#answer[@]} == 0)) || parse_start_args "${answer[@]}"
 fi
 
 # Validate BEFORE any arithmetic. The regex gate guarantees $hours is a plain
