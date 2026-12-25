@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stub used ONLY when recording assets/demo.gif via `vhs assets/demo.tape`.
+# Stub used ONLY when recording assets/demo.gif (see ../demo.mjs).
 # Never elevates to real root — just runs the given command as the current
 # user, so the recording can show a successful lid-close session with no real
 # password prompt and no real system changes. Not shipped as part of `awake`
