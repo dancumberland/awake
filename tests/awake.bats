@@ -1039,6 +1039,29 @@ no_guard_left() {
   no_guard_left
 }
 
+@test "a start finishes even if its warning has nowhere to go" {
+  export FAKE_GUARD=fails KEEP_CAFFEINATE=1
+  stub_mic absent
+  mkfifo "$BATS_TEST_TMPDIR/pipe"
+  /bin/sleep 60 <"$BATS_TEST_TMPDIR/pipe" 3>&- &
+  reader=$!
+  "$AWAKE" 1 unlock >"$BATS_TEST_TMPDIR/pipe" 2>&1 3>&- &
+  starting=$!
+  for _ in {1..100}; do
+    [[ -f "$AWAKE_STATE_DIR/pid" ]] && break
+    sleep 0.05
+  done
+  kill "$reader"
+  wait "$reader" 2>/dev/null || true
+  wait "$starting" || true
+  run "$AWAKE" status
+  [[ "$output" == *"Keep the lid open"* ]] || return 1
+  [[ "$output" == *"won't lock itself"* ]] || return 1
+  run "$AWAKE" off
+  [ "$status" -eq 0 ]
+  [ "$(cat "$SAVER_STATE_FILE")" = 300 ]
+}
+
 @test "Control-C never says Awake is off when the Mac won't say whether sleep is" {
   export FAKE_HELPER_READY=1 FAKE_HELPER_START_SECONDS=0.6 FAKE_PMSET_SILENT=1 KEEP_CAFFEINATE=1
   stub_mic absent

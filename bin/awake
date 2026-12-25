@@ -791,9 +791,13 @@ if ((lid_ok == 1)); then
       if [[ "$(sleep_setting)" == 0 ]] && ! lid_guard_running; then rm -f "$LIDFILE"; fi
       lid_ok=0
       rm -f "$MICFILE"
-      # The window may be gone, and that must not end the start halfway.
-      echo "⚠️  Awake couldn't change the sleep setting, so your Mac goes to sleep if you close the lid." || true
-      echo "    The setup may fix that. Type awake off, and then awake setup." || true
+      # The window may be gone, and that must not end the start halfway. The
+      # parentheses matter: otherwise bash keeps the words it couldn't print, and
+      # adds them to the next value it reads.
+      (
+        echo "⚠️  Awake couldn't change the sleep setting, so your Mac goes to sleep if you close the lid."
+        echo "    The setup may fix that. Type awake off, and then awake setup."
+      ) || true
     fi
   fi
 fi
