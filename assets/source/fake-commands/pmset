@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stub used ONLY when recording assets/demo.gif — see sudo stub for why.
+# Stub used ONLY when recording assets/demo.gif (see the sudo stand-in for why).
 # Reports SleepDisabled as always 0 and accepts writes as no-ops, so the
 # recording never touches the real Mac's sleep settings.
 if [[ "$1" == "-g" ]]; then

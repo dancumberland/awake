@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in used ONLY when recording the demo.  `awake` looks for leftover
+# caffeinate programs by name, and the real pkill could stop one you started
+# yourself.  This one does nothing.
+exit 0
