@@ -52,7 +52,7 @@ if [[ "$1" == uninstall ]]; then
   /bin/launchctl bootout "system/$LABEL" >/dev/null 2>&1 || true
   /bin/rm -f "$RULE" "$PLIST" "$HELPER"
   /usr/sbin/visudo -c
-  echo "Awake lid helper removed; normal sleep restored. Diagnostic state retained in $STATE."
+  echo "Awake's helper is gone, and your Mac can sleep normally again. The helper's records and logs are still in $STATE."
   exit 0
 fi
 [[ "$1" == install ]] || fail "unsupported setup operation"
@@ -134,5 +134,4 @@ echo "Verified: timed expiry and actual scheduled killed-worker recovery; normal
 printf 'uid=%s\nhelper_sha256=%s\n' "$SUDO_UID" "$(/usr/bin/shasum -a 256 "$HELPER" | /usr/bin/awk '{print $1}')" >"$STATE/installed"
 complete=1
 echo "Installed for $ACCOUNT. From now on, awake won't ask for your password."
-echo "Allowed operations: start 1..86400 seconds, stop owned session, status."
-echo "Uninstall: sudo $0 uninstall"
+echo "To undo the setup, type awake uninstall-helper."

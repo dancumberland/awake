@@ -14,7 +14,7 @@ PREFIX="${AWAKE_INSTALL_PREFIX:-/usr/local}"
 BIN="$PREFIX/bin/awake"
 SUPPORT="$PREFIX/libexec/awake"
 [[ ! -L "$BIN" ]] || {
-  echo "$BIN is a symlink; update it with its package manager or choose AWAKE_INSTALL_PREFIX." >&2
+  echo "$BIN is a link that Homebrew or another installer made, so nothing was installed. If you use Homebrew, type:  brew upgrade awake" >&2
   exit 1
 }
 TMP=$(mktemp -d)

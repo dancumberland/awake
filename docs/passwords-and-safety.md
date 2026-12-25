@@ -30,7 +30,7 @@ Your Mac asks for your password, and Awake never sees it.  Nothing shows on the 
 
 When the time runs out by itself, nothing asks for your password.
 
-If you don't enter your password when your Mac asks for it, Awake starts anyway, and closing the lid puts your Mac to sleep, as usual.  If `awake 1` was already on, nothing changes, and it keeps going.
+If you type `awake 1` and don't enter your password, Awake starts anyway, and closing the lid puts your Mac to sleep, as usual.  If `awake 1` was already on, nothing changes, and it keeps going.  If you type `awake off` and don't enter your password, sleep stays off, so type `awake off` again.
 
 If your Mac doesn't have a lid, as with an iMac or a Mac mini, `awake 1` works like `awake 1 open`, so it won't ask for your password.
 
@@ -99,7 +99,7 @@ If it says `your lid helper is from an older version`, [replace the helper](#upd
 - **Awake crashes, and you've done the setup.**  The recovery job turns normal sleep back on.
 - **Awake crashes, and you haven't done the setup.**  Sleep can stay off, even after the time is up, until you type `awake off`.
 - **Awake crashes during `unlock`.**  A temporary job checks about every five seconds and puts your screen saver setting back.  Then it removes itself.
-- **Awake says it couldn't turn off lid sleep.**  Leave the lid open.  Your Mac may be set to ask for your password every time, and Awake can't answer in the background.  The setup may fix that, so type `awake off`, and then `awake setup`.
+- **Awake says it couldn't change the sleep setting.**  Leave the lid open.  Your Mac may be set to ask for your password every time, and it can't ask while Awake is working in the background.  The setup may fix that, so type `awake off`, and then `awake setup`.
 - **You aren't sure.**  Type `awake status`.  If sleep is off and no session is running, it tells you.
 
 If you've done the setup and something other than Awake's helper turned sleep off, `awake off` can't turn it back on, and it tells you so.  This line can, and your Mac asks for your password:

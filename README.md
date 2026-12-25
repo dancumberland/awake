@@ -28,7 +28,7 @@ When your Mac goes to sleep, it pauses whatever it was doing.  When it locks, it
 
 ## See it run
 
-![A drawing of Terminal that moves, with a laptop above it.  Someone types awake 1, and a sun comes up on the laptop's screen.  Awake says the Mac will stay awake for an hour, gives the time it ends, and says you can close the lid.  The lid closes, and the sun stays up.  The lid opens again.  They type awake status, and it says how much time is left.  They type awake off.  Awake says the Mac can sleep normally now, and the sun goes down.](assets/demo.gif)
+![A drawing of Terminal that moves, with a laptop above it.  Someone types awake 1, and a sun comes up on the laptop's screen.  Awake says the Mac will stay awake for an hour, gives the time it ends, and says you can close the lid.  The lid closes, and the sun stays up.  The lid opens again.  They type awake status, and it says how much time is left.  The lid closes and opens once more.  Then they type awake off.  Awake says the Mac can sleep normally now, and the sun goes down.](assets/demo.gif)
 
 These are the words Awake prints after you've run [the setup](#close-the-lid).  Until then, your Mac asks for your password first.
 
@@ -121,7 +121,7 @@ In version 4, your Mac went to sleep if you closed the lid during `awake 1`.  No
 
 ## What it changes on your Mac
 
-- **`awake 1`** turns off sleep for the whole Mac, and turns it back on when the time is up.  If the built-in microphone doesn't come back when you open the lid, Awake restarts your Mac's sound.  The sound cuts out for a moment, so a call or a recording can lose its audio.
+- **`awake 1`** turns off sleep for the whole Mac, and turns it back on when the time is up.  If Awake is still on when you open the lid, and the built-in microphone doesn't come back, Awake restarts your Mac's sound.  The sound cuts out for a moment, so a call or a recording can lose its audio.
 - **`open`** leaves your sleep settings alone.  Awake runs `caffeinate`, a command that comes with every Mac, and your Mac still goes to sleep when you close the lid.
 - **`unlock`** tells your screen saver not to start, and puts your setting back when the time is up.  Your password settings stay the same.  While it's on, anybody who walks up to your Mac can use it.
 - **`awake setup`** adds a small helper that can start, stop, and check Awake without your password.  It also adds a check that runs about every five seconds, even when you aren't using Awake.  If Awake crashes or your Mac restarts while Awake is on, the check turns normal sleep back on.  Both stay on your Mac until you type `awake uninstall-helper`.

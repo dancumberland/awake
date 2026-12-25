@@ -214,12 +214,12 @@ stop_unlock() {
       sleep 0.1
     done
     if unlock_guard_running; then
-      echo "awake: unlock guard did not stop; screen-saver recovery is pending. Run awake off again." >&2
+      echo "awake: unlock is still on, so your screen saver setting hasn't been put back yet. Type awake off again." >&2
       return 1
     fi
   fi
   restore_unlock || {
-    echo "awake: could not restore the screen-saver timeout. Recovery state retained; run awake off again." >&2
+    echo "awake: Awake couldn't put your screen saver setting back. It kept a record of the setting, so type awake off again." >&2
     return 1
   }
   rm -f "$UNLOCKDIR/ready" "$UNLOCKDIR/restored" "$UNLOCKDIR/pid" "$UNLOCKDIR/original" "$UNLOCKDIR/supervised"
@@ -250,7 +250,7 @@ start_unlock() {
   mkdir "$UNLOCKDIR" || return 1
   if original=$(read_saver_timeout); then
     if ! [[ "$original" =~ ^[0-9]+$ ]]; then
-      echo "awake: unexpected screen-saver timeout; unlock was not enabled." >&2
+      echo "awake: Awake couldn't read your screen saver setting, so it didn't turn on unlock." >&2
       rmdir "$UNLOCKDIR"
       return 1
     fi
@@ -294,13 +294,22 @@ session_active() {
 }
 
 # Read LIVE clamshell-sleep state, no sudo. `pmset -g` needs no admin to READ;
-# only WRITING disablesleep does. Returns 0 (true) when sleep is disabled
-# system-wide right now — whatever our tracked files happen to say.
-sleep_disabled_now() {
-  local v
-  v=$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled" { v = $2 } END { print v + 0 }') || true
-  [[ "$v" == "1" ]]
+# only WRITING disablesleep does. Prints 1 when sleep is disabled system-wide
+# right now, whatever our tracked files happen to say, and 0 when it's normal.
+# A Mac that has never turned sleep off doesn't list SleepDisabled, which means
+# 0. No answer at all prints nothing, so it never counts as normal sleep.
+sleep_setting() {
+  pmset -g 2>/dev/null |
+    awk 'NF { any = 1 } $1 == "SleepDisabled" { v = $2 } END { if (any) print v + 0 }' || true
 }
+sleep_disabled_now() { [[ "$(sleep_setting)" == "1" ]]; }
+
+# Is a password-started lid guard still running? The setting can't tell us: a
+# guard turns sleep back on when it leaves, even if something else already did.
+# It belongs to root, so ask ps, because pgrep can't read root's command lines.
+LID_GUARD_PATTERN='awake-lid-guard [0-9][0-9]* [01]$'
+# shellcheck disable=SC2009
+lid_guard_running() { ps -axww -o command= | grep "$LID_GUARD_PATTERN" >/dev/null; }
 
 # Is the lid shut right now? macOS turns the built-in mic and camera off while
 # it is, so this tells the mic check whether a missing mic is expected. Read the
@@ -446,7 +455,7 @@ run_helper_setup() {
   installer="$parent/scripts/setup-lid-helper.sh"
   if [[ ! -f "$installer" ]]; then installer="$parent/libexec/setup-lid-helper.sh"; fi
   if [[ ! -f "$installer" ]]; then installer="$parent/libexec/awake/setup-lid-helper.sh"; fi
-  [[ -f "$installer" ]] || die "setup files are missing; reinstall awake with Homebrew or the bundled standalone installer."
+  [[ -f "$installer" ]] || die "some of Awake's files are missing, so this can't run. Install Awake again, and then try this again."
   if [[ "$action" == install ]] && lid_helper_ready; then
     helper=$(sudo -n "$LID_HELPER" status 2>/dev/null) || true
     [[ "${helper%%$'\n'*}" == "awake-lid-helper $LID_HELPER_VERSION" ]] ||
@@ -462,15 +471,19 @@ run_helper_setup() {
   sudo "$installer" "$action"
 }
 
-# Restore normal clamshell sleep — but only reach for sudo when LIVE system
-# state actually shows sleep disabled. This is the reboot-proof half of the
-# fix: it trusts `pmset -g`, not the lid marker, so a stuck disablesleep=1 with
-# no tracked session (dead caffeinate, wiped/edited cache) still gets cleared.
-# When no lid session was ever active, SleepDisabled is already 0 and this
-# stays password-free.
+# Restore normal clamshell sleep, but only reach for sudo when there's something
+# to undo: LIVE system state shows sleep disabled, or a lid guard is still
+# running, or the Mac gives no answer and we had covered the lid. It trusts
+# `pmset -g`, not the lid marker, so a stuck disablesleep=1 with no tracked
+# session (dead caffeinate, wiped/edited cache, a reboot) still gets cleared.
+# When no lid session was ever active, this stays password-free.
 restore_lid_if_needed() {
-  if sleep_disabled_now; then
-    if lid_helper_ready; then
+  local setting guard=0
+  setting=$(sleep_setting)
+  if lid_guard_running; then guard=1; fi
+  if [[ "$setting" == 1 ]] || ((guard == 1)) || [[ -z "$setting" && -f "$LIDFILE" ]]; then
+    # The helper can stop only what it started, so a guard needs the password.
+    if ((guard == 0)) && lid_helper_ready; then
       if ! sudo -n "$LID_HELPER" stop; then
         echo "⚠️  Awake's helper couldn't turn normal sleep back on. If something other than Awake" >&2
         echo "    turned sleep off, this line turns it back on:  sudo pmset -a disablesleep 0" >&2
@@ -480,8 +493,12 @@ restore_lid_if_needed() {
       ask_for_password "so your Mac can sleep normally again"
       sudo env AWAKE_STATE_DIR="$STATE" "$SCRIPT_PATH" awake-lid-release || true
     fi
-    if sleep_disabled_now; then
+    setting=$(sleep_setting)
+    if [[ "$setting" == 1 ]] || lid_guard_running; then
       echo "⚠️  Awake couldn't turn normal sleep back on. Type awake off again." >&2
+      return 1
+    elif [[ -z "$setting" ]]; then
+      echo "⚠️  Awake couldn't check whether normal sleep is back on. Type awake off again." >&2
       return 1
     fi
   fi
@@ -493,13 +510,16 @@ restore_lid_if_needed() {
 # seconds, and then turns sleep on by itself. Without the wait, an old guard
 # could do that after a new one had turned sleep off.
 run_lid_release() {
-  local i guard='awake awake-lid-guard [0-9][0-9]* [01]$'
-  pkill -f "$guard" 2>/dev/null || true
+  local i
+  pkill -f "$LID_GUARD_PATTERN" 2>/dev/null || true
   for ((i = 0; i < 100; i++)); do
-    pgrep -f "$guard" >/dev/null 2>&1 || break
+    pgrep -f "$LID_GUARD_PATTERN" >/dev/null 2>&1 || break
     sleep 0.1
   done
-  if ((i == 100)); then pkill -KILL -f "$guard" 2>/dev/null || true; fi
+  if ((i == 100)); then
+    pkill -KILL -f "$LID_GUARD_PATTERN" 2>/dev/null || true
+    sleep 0.5
+  fi
   pmset -a disablesleep 0
 }
 
@@ -541,7 +561,8 @@ uninstall-helper)
   ;;
 helper-status)
   [[ $# -eq 1 ]] || die "usage: awake helper-status"
-  sudo -n "$LID_HELPER" status || die "the setup isn't done for your account. To do it, type awake setup."
+  sudo -n "$LID_HELPER" status 2>/dev/null || die "the setup isn't done for your account. To do it, type awake setup."
+  echo "The setup is done, so Awake won't ask for your password."
   exit 0
   ;;
 off | stop | none | 0)
@@ -567,7 +588,8 @@ status | st)
     now=$(date +%s)
     until_epoch=$(cat "$UNTILFILE")
     left=$((until_epoch - now))
-    if [[ -f "$LIDFILE" ]] && sleep_disabled_now; then
+    setting=$(sleep_setting)
+    if [[ -f "$LIDFILE" && "$setting" == 1 ]]; then
       printf "☕️  Awake for %dh %dm more (until %s). You can close the lid.\n" \
         $((left / 3600)) $(((left % 3600) / 60)) "$(clock "$until_epoch")"
     elif has_lid; then
@@ -577,8 +599,10 @@ status | st)
       printf "☕️  Awake for %dh %dm more (until %s).\n" \
         $((left / 3600)) $(((left % 3600) / 60)) "$(clock "$until_epoch")"
     fi
-    if [[ -f "$LIDFILE" ]] && ! sleep_disabled_now; then
+    if [[ -f "$LIDFILE" && "$setting" == 0 ]]; then
       echo "    Something turned normal sleep back on. To cover the lid again, type awake off, and then start again."
+    elif [[ -f "$LIDFILE" && -z "$setting" ]]; then
+      echo "    Awake couldn't check the sleep setting. To try again, type awake status."
     fi
   else
     echo "😴  Not currently caffeinated."
@@ -636,7 +660,7 @@ if [[ -z "$hours" ]]; then
     echo "Add unlock, and your Mac won't lock itself while you're away, e.g. 1 unlock"
   fi
   if [[ -z "$lid_word" ]] && has_lid; then
-    echo "Add open if you'll leave the lid open, and your Mac won't ask for your password, e.g. 1 open"
+    echo "Add open if you'd rather have your Mac sleep when you close the lid, e.g. 1 open"
   fi
   answer=()
   read -rp "Keep Mac awake for how long? " -a answer || true
@@ -653,21 +677,30 @@ fi
 seconds=$(awk "BEGIN{printf \"%d\", $hours * 3600}")
 ((seconds < 1)) && seconds=1
 
-# Covering the lid needs admin access. open skips it, and so does a Mac without a
-# lid. An old system-wide sleep override needs its own explicit cleanup.
+# open and Macs without a lid never ask for a password, so they can't clear an
+# old system-wide sleep override. That needs its own explicit cleanup.
+refuse_if_lid_is_held() {
+  if sleep_disabled_now; then
+    die "sleep is already turned off for this Mac. Type awake off, and then try this again."
+  elif lid_guard_running; then
+    die "an earlier run is still on. Type awake off, and then try this again."
+  fi
+}
+
+# Covering the lid needs admin access. open skips it, and so does a Mac without a lid.
 lid_requested=1
 if [[ "$lid_word" == open ]] || ! has_lid; then lid_requested=0; fi
 lid_ok=0
 lid_backend=legacy
 if ((lid_requested == 1)) && lid_helper_ready; then
-  ((seconds <= 86400)) || die "it can run for up to 24 hours at a time. For longer, add open and keep the lid open, e.g. awake 48 open."
+  ((seconds <= 86400)) || die "after the setup, Awake can run for up to 24 hours at a time. For longer, add open and keep the lid open, e.g. awake 48 open."
   lid_ok=1
   lid_backend=helper
 elif ((lid_requested == 1)); then
   ask_for_password "so you can close the lid"
   if sudo -v; then
     lid_ok=1
-  elif sleep_disabled_now; then
+  elif sleep_disabled_now || lid_guard_running; then
     # Another run is holding sleep off, and it can't be replaced without the password.
     die "Awake can't start again without your password, so nothing changed. To see what's on, type awake status."
   else
@@ -675,15 +708,13 @@ elif ((lid_requested == 1)); then
     if ((unlock == 1)); then hours="$hours unlock"; fi
     echo "    To skip the password next time, type:  awake $hours open"
   fi
-elif sleep_disabled_now; then
-  die "sleep is already turned off for this Mac. Type awake off, and then try this again."
+else
+  refuse_if_lid_is_held
 fi
 
 acquire_command_lock || die "another awake command is still running; try again shortly."
 cleanup_stale
-if ((lid_requested == 0)) && sleep_disabled_now; then
-  die "sleep is already turned off for this Mac. Type awake off, and then try this again."
-fi
+if ((lid_requested == 0)); then refuse_if_lid_is_held; fi
 # Turn sleep back on from an earlier run first. If that fails, stop here, while
 # the earlier run is still whole.
 restore_lid_if_needed || exit 1
@@ -700,9 +731,25 @@ if ((lid_ok == 1)) && builtin_mic_present; then
   mic_expected=1
 fi
 
+# If somebody presses Control-C from here on, stop everything that has started.
+# The jobs below ignore Control-C, so without this, Awake would stay on silently.
+guard_job=""
+cancel_start() {
+  trap '' INT TERM HUP
+  echo
+  # The guard may not have its own name yet, so the search below could miss it.
+  if [[ -n "$guard_job" ]]; then kill "$guard_job" 2>/dev/null || true; fi
+  stop_unlock || true
+  stop_caffeinate
+  restore_lid_if_needed || exit 1
+  rm -f "$MICFILE"
+  die "stopped, so Awake isn't on."
+}
+trap cancel_start INT TERM HUP
+
 nohup caffeinate -dimsu -t "$seconds" >/dev/null 2>&1 &
 printf '%s %s\n' "$!" "$seconds" >"$PIDFILE"
-disown "$!" # so bash doesn't report it when Awake stops it
+disown "$!" 2>/dev/null || true # so bash doesn't report it when Awake stops it
 echo "$(($(date +%s) + seconds))" >"$UNTILFILE"
 
 if ((lid_ok == 1)); then
@@ -718,6 +765,8 @@ if ((lid_ok == 1)); then
   else
     # -n, because nobody can answer a password question in the background.
     nohup sudo -n env AWAKE_STATE_DIR="$STATE" "$SCRIPT_PATH" awake-lid-guard "$seconds" "$mic_expected" >/dev/null 2>&1 &
+    guard_job=$!
+    disown "$guard_job" 2>/dev/null || true
     # Never say the lid can close until sleep is really off.
     for ((i = 0; i < 50; i++)); do
       if sleep_disabled_now; then break; fi
@@ -727,7 +776,7 @@ if ((lid_ok == 1)); then
       sudo -n env AWAKE_STATE_DIR="$STATE" "$SCRIPT_PATH" awake-lid-release >/dev/null 2>&1 || true
       lid_ok=0
       rm -f "$MICFILE"
-      echo "⚠️  Awake couldn't turn off lid sleep. If you close the lid, your Mac goes to sleep."
+      echo "⚠️  Awake couldn't change the sleep setting, so your Mac goes to sleep if you close the lid."
       echo "    The setup may fix that. Type awake off, and then awake setup."
     fi
   fi
@@ -738,10 +787,12 @@ if ((unlock == 1)); then
   if ! start_unlock; then
     stop_unlock || true
     stop_caffeinate
-    restore_lid_if_needed
+    restore_lid_if_needed || true
     die "unlock couldn't start, so Awake stopped. The details are in $STATE/unlock.log."
   fi
 fi
+
+trap - INT TERM HUP
 
 h=$((seconds / 3600))
 m=$(((seconds % 3600) / 60))

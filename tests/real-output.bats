@@ -63,11 +63,11 @@ EOF
 @test "pressing Return at the question asks for a number instead of printing a raw error" {
   run env PATH="$STUBS:$PATH" "$REPO/bin/awake" <<<""
   [ "$status" -ne 0 ]
-  [[ "$output" == *"please give a positive number of hours"* ]]
-  [[ "$output" != *"unbound variable"* ]]
+  [[ "$output" == *"please give a positive number of hours"* ]] || return 1
+  [[ "$output" != *"unbound variable"* ]] || return 1
   run bash -c 'PATH="$1:$PATH" "$2" <&-' _ "$STUBS" "$REPO/bin/awake"
   [ "$status" -ne 0 ]
-  [[ "$output" != *"unbound variable"* ]]
+  [[ "$output" != *"unbound variable"* ]] || return 1
 }
 
 # Runs the uninstall part of setup without root: stand-ins for every privileged command.

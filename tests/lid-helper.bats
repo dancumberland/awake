@@ -106,5 +106,5 @@ SH
 @test "direct non-root helper use is refused" {
   run "$HELPER_SOURCE" start 1 0
   [ "$status" -ne 0 ]
-  [[ "$output" == *"requires root"* ]]
+  [[ "$output" == *"requires root"* ]] || return 1
 }

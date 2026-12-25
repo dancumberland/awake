@@ -16,8 +16,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - `awake 1 open` works the way `awake 1` did in version 4.  It doesn't need your password, and your Mac goes to sleep when you close the lid.
 
 ### Fixed
-- Awake says you can close the lid only after it has checked that sleep is off.  It used to say so without checking.
-- If you start Awake again while it's on, and you haven't run the setup, closing the lid works every time.  The earlier run could turn sleep back on a moment later.
+- Awake checks that sleep is off before it says you can close the lid.  If you hadn't run the setup, it used to say so without checking.
+- If you start Awake again while it's on, and you haven't run the setup, your Mac stays awake when you close the lid.  Before this version, the earlier run could turn sleep back on a moment later.
 - If Awake is still on when you open the lid, and the built-in microphone doesn't come back, Awake restarts your Mac's sound to bring it back.  It was supposed to do this already, but its lid check almost always mistook a closed lid for an open one, so the repair hardly ever ran.
 - `awake setup` works on a Mac that has never turned sleep off.  It used to stop with `sleep is already disabled`, because macOS doesn't list that sleep setting on those Macs, and the setup took that to mean sleep was off.
 - `awake setup` makes the folder `/Library/PrivilegedHelperTools` if your Mac doesn't have it yet.  It used to stop with `unsafe or missing directory`.
@@ -25,7 +25,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### If you're coming from version 4
 - If you're used to typing `awake 1` and closing your Mac to put it to sleep, type `awake 1 open` from now on, or type `awake off` before you close it.  A closed Mac that's awake keeps running, and it can get hot in a bag.
-- If you've run `awake setup`, `awake 1` can run for up to 24 hours at a time.  For longer, type `open`, as in `awake 48 open`, and leave the lid open.
+- If you've run `awake setup`, Awake can keep a closed Mac awake for up to 24 hours at a time.  For longer, add `open`, as in `awake 48 open`, and leave the lid open.
 - If you've run `awake setup`, updating doesn't replace the helper, so you won't get the microphone repair until you replace it yourself.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  After that, `awake helper-status` says `awake-lid-helper 1.0.1`.
 
 ## [4.1.0] - 2026-10-31

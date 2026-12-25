@@ -38,6 +38,7 @@ setup() {
 #!/bin/bash
 echo "pmset $*" >>"$PMSET_LOG"
 if [[ "$1" == "-g" ]]; then
+  [[ "${FAKE_PMSET_SILENT:-0}" == 0 ]] || exit 1
   printf ' SleepDisabled\t\t%s\n' "$(cat "$PMSET_STATE_FILE" 2>/dev/null || echo 0)"
   exit 0
 fi
@@ -87,7 +88,7 @@ if [[ "$1" == "-v" || "$1" == "-n" ]]; then
   shift || true
   [[ $# -eq 0 ]] && exit 0
 fi
-if [[ "$*" == *"awake awake-lid-guard"* ]]; then
+if [[ "$*" == *"awake-lid-guard"* ]]; then
   case "${FAKE_GUARD:-works}" in
   works) echo 1 >"$PMSET_STATE_FILE"; exit 0 ;;
   fails) exit 1 ;;
@@ -100,19 +101,31 @@ fi
 exec "$@"
 SH
 
-  # fake pkill / caffeinate — no-ops so nothing real is signalled or launched.
-  cat >"$STUB_BIN/pkill" <<'SH'
-#!/bin/bash
-[[ "$*" == *awake-lid-guard* && -f "$GUARD_PIDS" ]] || exit 0
-while read -r p; do kill "$p" 2>/dev/null; done <"$GUARD_PIDS"
-exit 0
-SH
+  # fake pgrep / pkill / ps: the real search with the real pattern, but only among
+  # this test's own guards, so nothing else on the Mac is found or signalled.
   cat >"$STUB_BIN/pgrep" <<'SH'
 #!/bin/bash
-[[ -f "$GUARD_PIDS" ]] || exit 1
-while read -r p; do kill -0 "$p" 2>/dev/null && exit 0; done <"$GUARD_PIDS"
-exit 1
+found=1
+for p in $(/usr/bin/pgrep "$@"); do
+  if grep -qx "$p" "$GUARD_PIDS" 2>/dev/null; then echo "$p"; found=0; fi
+done
+exit "$found"
 SH
+  cat >"$STUB_BIN/pkill" <<'SH'
+#!/bin/bash
+signal=-TERM
+if [[ "$1" == -KILL ]]; then signal=-KILL; shift; fi
+own=$(pgrep "$@") || exit 1
+kill "$signal" $own
+SH
+  cat >"$STUB_BIN/ps" <<'SH'
+#!/bin/bash
+[[ "$*" == "-axww -o command=" ]] || exec /bin/ps "$@"
+[[ -f "$GUARD_PIDS" ]] || exit 0
+/bin/ps -ww -o command= -p "$(paste -sd, "$GUARD_PIDS")"
+exit 0
+SH
+  # fake caffeinate / killall: nothing real is launched or signalled.
   cat >"$STUB_BIN/caffeinate" <<'SH'
 #!/bin/bash
 echo "caffeinate $*" >>"$CAFFEINATE_LOG"
@@ -138,7 +151,7 @@ SH
 
   run "$AWAKE" off
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Caffeine off"* ]]
+  [[ "$output" == *"Caffeine off"* ]] || return 1
 
   # live state was actually restored, via the stubbed sudo pmset
   [ "$(cat "$PMSET_STATE_FILE")" -eq 0 ]
@@ -151,7 +164,7 @@ SH
 
   run "$AWAKE" off
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Caffeine off"* ]]
+  [[ "$output" == *"Caffeine off"* ]] || return 1
 
   # nothing needed restoring, so sudo was never reached at all
   [ ! -f "$SUDO_LOG" ]
@@ -166,7 +179,7 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Not currently caffeinated"* ]]
+  [[ "$output" == *"Not currently caffeinated"* ]] || return 1
   [ ! -f "$AWAKE_STATE_DIR/pid" ]
   [ ! -f "$AWAKE_STATE_DIR/until" ]
 }
@@ -178,7 +191,7 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Not currently caffeinated"* ]]
+  [[ "$output" == *"Not currently caffeinated"* ]] || return 1
   [ ! -f "$AWAKE_STATE_DIR/pid" ]
   [ ! -f "$AWAKE_STATE_DIR/until" ]
 }
@@ -188,7 +201,7 @@ SH
 @test "status reports not caffeinated on a clean slate" {
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Not currently caffeinated"* ]]
+  [[ "$output" == *"Not currently caffeinated"* ]] || return 1
 }
 
 @test "status warns when sleep is disabled but nothing is tracked" {
@@ -196,8 +209,8 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Not currently caffeinated"* ]]
-  [[ "$output" == *"sleep is still turned off for this Mac"* ]]
+  [[ "$output" == *"Not currently caffeinated"* ]] || return 1
+  [[ "$output" == *"sleep is still turned off for this Mac"* ]] || return 1
 }
 
 @test "status reports a live tracked session" {
@@ -207,7 +220,7 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Awake for"* ]]
+  [[ "$output" == *"Awake for"* ]] || return 1
 }
 
 # --- the lid, covered by default ---
@@ -216,9 +229,9 @@ SH
   stub_mic present
   run "$AWAKE" 1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"You can close the lid"* ]]
-  [[ "$output" == *"out of a bag"* ]]
-  [[ "$output" == *"awake setup"* ]]
+  [[ "$output" == *"You can close the lid"* ]] || return 1
+  [[ "$output" == *"out of a bag"* ]] || return 1
+  [[ "$output" == *"awake setup"* ]] || return 1
   for _ in {1..20}; do
     [[ -f "$CAFFEINATE_LOG" ]] && break
     sleep 0.05
@@ -233,7 +246,7 @@ SH
 @test "old mode arguments are rejected so the obsolete mic mode stays removed" {
   run "$AWAKE" mic 1
   [ "$status" -ne 0 ]
-  [[ "$output" == *"positive number"* ]]
+  [[ "$output" == *"positive number"* ]] || return 1
 }
 
 @test "status identifies a live lid-close session" {
@@ -245,15 +258,15 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"You can close the lid"* ]]
+  [[ "$output" == *"You can close the lid"* ]] || return 1
 
   # The marker is still there, but something turned normal sleep back on.
   echo 0 >"$PMSET_STATE_FILE"
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" != *"You can close the lid"* ]]
-  [[ "$output" == *"Keep the lid open"* ]]
-  [[ "$output" == *"Something turned normal sleep back on"* ]]
+  [[ "$output" != *"You can close the lid"* ]] || return 1
+  [[ "$output" == *"Keep the lid open"* ]] || return 1
+  [[ "$output" == *"Something turned normal sleep back on"* ]] || return 1
 }
 
 # --- help / version ---
@@ -261,13 +274,13 @@ SH
 @test "--version prints the version and exits 0" {
   run "$AWAKE" --version
   [ "$status" -eq 0 ]
-  [[ "$output" == *"awake 5.0.0"* ]]
+  [[ "$output" == *"awake 5.0.0"* ]] || return 1
 }
 
 @test "-h prints help and exits 0" {
   run "$AWAKE" -h
   [ "$status" -eq 0 ]
-  [[ "$output" == *"keep this Mac awake, with the lid open or closed"* ]]
+  [[ "$output" == *"keep this Mac awake, with the lid open or closed"* ]] || return 1
 }
 
 @test "--help and help aliases exit 0" {
@@ -282,19 +295,19 @@ SH
 @test "non-numeric hours is rejected" {
   run "$AWAKE" abc
   [ "$status" -ne 0 ]
-  [[ "$output" == *"positive number"* ]]
+  [[ "$output" == *"positive number"* ]] || return 1
 }
 
 @test "negative hours is rejected" {
   run "$AWAKE" -3
   [ "$status" -ne 0 ]
-  [[ "$output" == *"positive number"* ]]
+  [[ "$output" == *"positive number"* ]] || return 1
 }
 
 @test "zero hours (0.0) is rejected" {
   run "$AWAKE" 0.0
   [ "$status" -ne 0 ]
-  [[ "$output" == *"positive number"* ]]
+  [[ "$output" == *"positive number"* ]] || return 1
 }
 
 # --- platform guard ---
@@ -308,7 +321,7 @@ SH
 
   run "$AWAKE" status
   [ "$status" -ne 0 ]
-  [[ "$output" == *"only works on macOS"* ]]
+  [[ "$output" == *"only works on macOS"* ]] || return 1
 }
 
 # --- built-in mic recovery notice ---
@@ -440,8 +453,8 @@ SH
 
   run "$AWAKE" off
   [ "$status" -eq 0 ]
-  [[ "$output" == *"built-in microphone hasn't come back"* ]]
-  [[ "$output" == *"sudo killall coreaudiod"* ]]
+  [[ "$output" == *"built-in microphone hasn't come back"* ]] || return 1
+  [[ "$output" == *"sudo killall coreaudiod"* ]] || return 1
 
   # awake reports the fix, it does not run it
   [ ! -f "$SUDO_LOG" ] || ! grep -q 'killall' "$SUDO_LOG"
@@ -456,7 +469,7 @@ SH
 
   run "$AWAKE" off
   [ "$status" -eq 0 ]
-  [[ "$output" != *"microphone"* ]]
+  [[ "$output" != *"microphone"* ]] || return 1
 }
 
 @test "no mic warning on a Mac that never had a built-in mic" {
@@ -466,7 +479,7 @@ SH
 
   run "$AWAKE" off
   [ "$status" -eq 0 ]
-  [[ "$output" != *"microphone"* ]]
+  [[ "$output" != *"microphone"* ]] || return 1
 }
 
 @test "no mic warning while the lid is still closed" {
@@ -476,7 +489,7 @@ SH
 
   run "$AWAKE" off
   [ "$status" -eq 0 ]
-  [[ "$output" != *"microphone"* ]]
+  [[ "$output" != *"microphone"* ]] || return 1
 }
 
 @test "status warns after a session expired on its own and the mic is gone" {
@@ -486,8 +499,8 @@ SH
 
   run "$AWAKE" status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Not currently caffeinated"* ]]
-  [[ "$output" == *"sudo killall coreaudiod"* ]]
+  [[ "$output" == *"Not currently caffeinated"* ]] || return 1
+  [[ "$output" == *"sudo killall coreaudiod"* ]] || return 1
   # status is read-only: the marker survives so a later `off` still reports it
   [ -f "$AWAKE_STATE_DIR/mic" ]
 }
@@ -514,15 +527,15 @@ teardown() {
   stub_mic absent
   run "$AWAKE" 1 unlock
   [ "$status" -eq 0 ]
-  [[ "$output" == *"won't lock itself"* ]]
+  [[ "$output" == *"won't lock itself"* ]] || return 1
   [ "$(cat "$SAVER_STATE_FILE")" = 0 ]
   run "$AWAKE" status
-  [[ "$output" == *"won't lock itself"* ]]
+  [[ "$output" == *"won't lock itself"* ]] || return 1
   run "$AWAKE" off
   [ "$status" -eq 0 ]
   [ "$(cat "$SAVER_STATE_FILE")" = 300 ]
   [ ! -d "$AWAKE_STATE_DIR/unlock" ]
-  ! grep -q 'askForPassword' "$DEFAULTS_LOG"
+  if grep -q 'askForPassword' "$DEFAULTS_LOG"; then return 1; fi
 }
 
 @test "interactive prompt explains hours and accepts 1 unlock" {
@@ -530,8 +543,8 @@ teardown() {
   stub_mic absent
   run bash -c 'printf "1 unlock\n" | "$1"' _ "$AWAKE"
   [ "$status" -eq 0 ]
-  [[ "$output" == *".5 = 30 minutes"* ]]
-  [[ "$output" == *"1 unlock"* ]]
+  [[ "$output" == *".5 = 30 minutes"* ]] || return 1
+  [[ "$output" == *"1 unlock"* ]] || return 1
   [ "$(cat "$SAVER_STATE_FILE")" = 0 ]
   run "$AWAKE" off
   [ "$status" -eq 0 ]
@@ -542,7 +555,7 @@ teardown() {
   stub_mic absent
   run bash -c 'printf ".5\n" | "$1" unlock' _ "$AWAKE"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"won't lock itself"* ]]
+  [[ "$output" == *"won't lock itself"* ]] || return 1
   run "$AWAKE" off
   [ "$status" -eq 0 ]
 }
@@ -609,7 +622,7 @@ teardown() {
   stub_mic absent
   run "$AWAKE" 1 unlock
   [ "$status" -ne 0 ]
-  [[ "$output" == *"unlock couldn't start"* ]]
+  [[ "$output" == *"unlock couldn't start"* ]] || return 1
   [ "$(cat "$SAVER_STATE_FILE")" = 300 ]
 }
 
@@ -641,7 +654,7 @@ teardown() {
   export FAIL_SAVER_WRITE=1
   run "$AWAKE" off
   [ "$status" -ne 0 ]
-  [[ "$output" == *"could not restore"* ]]
+  [[ "$output" == *"couldn't put your screen saver setting back"* ]] || return 1
   [ -f "$AWAKE_STATE_DIR/unlock/original" ]
   export FAIL_SAVER_WRITE=0
   run "$AWAKE" off
@@ -657,7 +670,7 @@ teardown() {
   run "$AWAKE" 1 unlock
   [ "$status" -ne 0 ]
   [ "$(cat "$SAVER_STATE_FILE")" = 300 ]
-  ! grep -q 'write com.apple.screensaver idleTime -int 0' "$DEFAULTS_LOG"
+  if grep -q 'write com.apple.screensaver idleTime -int 0' "$DEFAULTS_LOG"; then return 1; fi
 }
 
 @test "independent recovery restores a dead guard and removes its job" {
@@ -676,7 +689,7 @@ teardown() {
 @test "open never calls sudo and leaves lid sleep alone" {
   run "$AWAKE" 1 open
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Keep the lid open"* ]]
+  [[ "$output" == *"Keep the lid open"* ]] || return 1
   [ ! -f "$SUDO_LOG" ]
   [ ! -f "$AWAKE_STATE_DIR/lid" ]
 }
@@ -685,14 +698,14 @@ teardown() {
   stub_mic absent
   run "$AWAKE" 1 lid
   [ "$status" -eq 0 ]
-  [[ "$output" == *"You can close the lid"* ]]
+  [[ "$output" == *"You can close the lid"* ]] || return 1
   grep -q 'awake-lid-guard 3600 0' "$SUDO_LOG"
 }
 
 @test "lid and open can't be used together" {
   run "$AWAKE" 1 lid open
   [ "$status" -ne 0 ]
-  [[ "$output" == *"only once"* ]]
+  [[ "$output" == *"only once"* ]] || return 1
   [ ! -f "$SUDO_LOG" ]
 }
 
@@ -701,8 +714,8 @@ teardown() {
   for word in "" lid; do
     run "$AWAKE" 1 $word
     [ "$status" -eq 0 ]
-    [[ "$output" == *"stay awake for 1h"* ]]
-    [[ "$output" != *"lid"* ]]
+    [[ "$output" == *"stay awake for 1h"* ]] || return 1
+    [[ "$output" != *"lid"* ]] || return 1
     [ ! -f "$SUDO_LOG" ]
   done
 }
@@ -711,9 +724,9 @@ teardown() {
   export FAKE_NO_PASSWORD=1
   run "$AWAKE" 1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"If you close the lid, your Mac goes to sleep"* ]]
-  [[ "$output" == *"Keep the lid open"* ]]
-  [[ "$output" != *"You can close the lid."* ]]
+  [[ "$output" == *"If you close the lid, your Mac goes to sleep"* ]] || return 1
+  [[ "$output" == *"Keep the lid open"* ]] || return 1
+  [[ "$output" != *"You can close the lid."* ]] || return 1
   [ ! -f "$AWAKE_STATE_DIR/lid" ]
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
 }
@@ -739,8 +752,8 @@ teardown() {
   stub_mic absent
   run "$AWAKE" 1 unlock
   [ "$status" -eq 0 ]
-  [[ "$output" == *"You can close the lid"* ]]
-  [[ "$output" == *"won't lock itself"* ]]
+  [[ "$output" == *"You can close the lid"* ]] || return 1
+  [[ "$output" == *"won't lock itself"* ]] || return 1
   grep -q 'sudo -v' "$SUDO_LOG"
   run "$AWAKE" off
   [ "$status" -eq 0 ]
@@ -750,7 +763,7 @@ teardown() {
   echo 1 >"$PMSET_STATE_FILE"
   run "$AWAKE" 1 unlock open
   [ "$status" -ne 0 ]
-  [[ "$output" == *"Run awake off once"* ]]
+  [[ "$output" == *"Type awake off"* ]] || return 1
   [ ! -f "$SUDO_LOG" ]
   [ "$(cat "$PMSET_STATE_FILE")" = 1 ]
   [ ! -f "$DEFAULTS_LOG" ]
@@ -762,35 +775,35 @@ teardown() {
   stub_mic absent
   run "$AWAKE" 1 unlock
   [ "$status" -eq 0 ]
-  [[ "$output" == *"You can close the lid"* ]]
-  [[ "$output" != *"password"* ]]
+  [[ "$output" == *"You can close the lid"* ]] || return 1
+  [[ "$output" != *"password"* ]] || return 1
   grep -q 'awake-lid start 3600 0' "$SUDO_LOG"
-  ! grep -q 'sudo -v' "$SUDO_LOG"
+  if grep -q 'sudo -v' "$SUDO_LOG"; then return 1; fi
   run "$AWAKE" off
   [ "$status" -eq 0 ]
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
-  ! grep -q 'sudo -v' "$SUDO_LOG"
+  if grep -q 'sudo -v' "$SUDO_LOG"; then return 1; fi
 }
 
 @test "setup says so when the helper on this Mac is from an older version" {
   export FAKE_HELPER_READY=1
   run "$AWAKE" setup
   [ "$status" -eq 0 ]
-  [[ "$output" == *"setup is already done"* ]]
+  [[ "$output" == *"setup is already done"* ]] || return 1
   export FAKE_HELPER_VERSION=1.0.0
   run "$AWAKE" setup
   [ "$status" -ne 0 ]
-  [[ "$output" == *"older version"*"awake uninstall-helper"* ]]
-  ! grep -q 'setup-lid-helper.sh' "$SUDO_LOG"
+  [[ "$output" == *"older version"*"awake uninstall-helper"* ]] || return 1
+  if grep -q 'setup-lid-helper.sh' "$SUDO_LOG"; then return 1; fi
 }
 
 @test "helper duration limit rejects before changing state" {
   export FAKE_HELPER_READY=1
   run "$AWAKE" 25
   [ "$status" -ne 0 ]
-  [[ "$output" == *"up to 24 hours"*"open"* ]]
+  [[ "$output" == *"up to 24 hours"*"open"* ]] || return 1
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
-  ! grep -q 'awake-lid start' "$SUDO_LOG"
+  if grep -q 'awake-lid start' "$SUDO_LOG"; then return 1; fi
   run "$AWAKE" 25 open
   [ "$status" -eq 0 ]
 }
@@ -799,9 +812,9 @@ teardown() {
   export FAKE_GUARD=fails
   run "$AWAKE" 1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"couldn't turn off lid sleep"* ]]
-  [[ "$output" == *"Keep the lid open"* ]]
-  [[ "$output" != *"You can close the lid"* ]]
+  [[ "$output" == *"couldn't change the sleep setting"* ]] || return 1
+  [[ "$output" == *"Keep the lid open"* ]] || return 1
+  [[ "$output" != *"You can close the lid"* ]] || return 1
   [ ! -f "$AWAKE_STATE_DIR/lid" ]
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
 }
@@ -812,7 +825,7 @@ teardown() {
   for hours in 1 2 3; do
     run "$AWAKE" "$hours"
     [ "$status" -eq 0 ]
-    [[ "$output" == *"You can close the lid"* ]]
+    [[ "$output" == *"You can close the lid"* ]] || return 1
     sleep 0.4
   done
   sleep 2.5 # long enough for an old guard to finish, and turn sleep back on
@@ -848,7 +861,7 @@ teardown() {
   export FAKE_NO_PASSWORD=1
   run "$AWAKE" 1
   [ "$status" -ne 0 ]
-  [[ "$output" == *"nothing changed"* ]]
+  [[ "$output" == *"nothing changed"* ]] || return 1
   [ "$(cat "$AWAKE_STATE_DIR/pid" "$AWAKE_STATE_DIR/until")" = "$before" ]
   [ "$(cat "$PMSET_STATE_FILE")" = 1 ]
   [ "$(cat "$SAVER_STATE_FILE")" = 0 ]
@@ -862,7 +875,7 @@ teardown() {
   echo 300.5 >"$SAVER_STATE_FILE"
   run "$AWAKE" 1 unlock
   [ "$status" -ne 0 ]
-  [[ "$output" == *"unlock couldn't start"* ]]
+  [[ "$output" == *"unlock couldn't start"* ]] || return 1
   sleep 1.5
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
   [ "$(cat "$SAVER_STATE_FILE")" = 300.5 ]
@@ -876,6 +889,116 @@ teardown() {
   echo 1 >"$PMSET_STATE_FILE"
   run "$AWAKE" 1
   [ "$status" -ne 0 ]
-  [[ "$output" == *"sudo pmset -a disablesleep 0"* ]]
+  [[ "$output" == *"sudo pmset -a disablesleep 0"* ]] || return 1
   [ "$(cat "$AWAKE_STATE_DIR/pid")" = "$before" ]
+}
+
+no_guard_left() {
+  local p
+  while read -r p; do
+    if kill -0 "$p" 2>/dev/null; then return 1; fi
+  done <"$GUARD_PIDS"
+}
+
+@test "off stops the guard even if something else already turned sleep back on" {
+  export FAKE_GUARD=real KEEP_CAFFEINATE=1 AWAKE_LID_POLL_SECONDS=2
+  run "$AWAKE" 1
+  [ "$status" -eq 0 ]
+  echo 0 >"$PMSET_STATE_FILE"
+  run "$AWAKE" off
+  [ "$status" -eq 0 ]
+  no_guard_left
+  run "$AWAKE" 1
+  [ "$status" -eq 0 ]
+  sleep 2.5 # long enough for an old guard to leave, and turn sleep back on
+  [ "$(cat "$PMSET_STATE_FILE")" = 1 ]
+  run "$AWAKE" off
+  [ "$status" -eq 0 ]
+}
+
+@test "a guard that's still going stops a start that can't ask for the password" {
+  export FAKE_GUARD=real KEEP_CAFFEINATE=1 AWAKE_LID_POLL_SECONDS=2
+  run "$AWAKE" 1
+  [ "$status" -eq 0 ]
+  echo 0 >"$PMSET_STATE_FILE"
+  run "$AWAKE" 1 open
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"an earlier run is still on"* ]] || return 1
+  export FAKE_NO_PASSWORD=1
+  run "$AWAKE" 1
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"nothing changed"* ]] || return 1
+  unset FAKE_NO_PASSWORD
+  run "$AWAKE" off
+  [ "$status" -eq 0 ]
+}
+
+@test "off finds the guard when awake was started through a link with another name" {
+  export FAKE_GUARD=real KEEP_CAFFEINATE=1
+  ln -s "$(cd "$BATS_TEST_DIRNAME/../bin" && pwd)/awake" "$BATS_TEST_TMPDIR/Caffeine"
+  run "$BATS_TEST_TMPDIR/Caffeine" 1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"You can close the lid"* ]] || return 1
+  run "$BATS_TEST_TMPDIR/Caffeine" off
+  [ "$status" -eq 0 ]
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
+  no_guard_left
+}
+
+@test "Control-C while awake is starting leaves nothing on" {
+  export FAKE_GUARD=slow KEEP_CAFFEINATE=1
+  stub_mic absent
+  for signal in INT TERM; do
+    rm -f "$GUARD_PIDS"
+    # Control-C goes to every program in the window, so give awake its own group.
+    # bash makes background jobs ignore INT, and perl puts that back to normal.
+    perl -e 'setpgrp; $SIG{INT} = "DEFAULT"; exec @ARGV' "$AWAKE" 1 >"$BATS_TEST_TMPDIR/out" 2>&1 3>&- &
+    starting=$!
+    for _ in {1..100}; do
+      [[ -f "$GUARD_PIDS" ]] && break
+      sleep 0.05
+    done
+    read -r caffeine _ <"$AWAKE_STATE_DIR/pid"
+    kill "-$signal" "-$starting"
+    wait "$starting" || true
+    grep -q "stopped, so Awake isn't on" "$BATS_TEST_TMPDIR/out"
+    if kill -0 "$caffeine" 2>/dev/null; then return 1; fi
+    sleep 1.2 # long enough for a guard that was starting to turn sleep off
+    no_guard_left
+    [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
+    [ ! -f "$AWAKE_STATE_DIR/pid" ]
+    [ ! -f "$AWAKE_STATE_DIR/lid" ]
+  done
+}
+
+@test "no answer about the sleep setting never counts as normal sleep" {
+  export KEEP_CAFFEINATE=1
+  run "$AWAKE" 1
+  [ "$status" -eq 0 ]
+  export FAKE_PMSET_SILENT=1
+  run "$AWAKE" status
+  [[ "$output" == *"Keep the lid open"* ]] || return 1
+  [[ "$output" == *"couldn't check the sleep setting"* ]] || return 1
+  [[ "$output" != *"Something turned normal sleep back on"* ]] || return 1
+  run "$AWAKE" off
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"couldn't check whether normal sleep is back on"* ]] || return 1
+  [[ "$output" != *"can sleep normally now"* ]] || return 1
+  [ "$(cat "$PMSET_STATE_FILE")" = 0 ] # it still tried
+  [ -f "$AWAKE_STATE_DIR/lid" ]
+  unset FAKE_PMSET_SILENT
+  run "$AWAKE" off
+  [ "$status" -eq 0 ]
+  [ ! -f "$AWAKE_STATE_DIR/lid" ]
+}
+
+@test "helper-status says in plain words whether the setup is done" {
+  run "$AWAKE" helper-status
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"the setup isn't done"* ]] || return 1
+  export FAKE_HELPER_READY=1
+  run "$AWAKE" helper-status
+  [ "$status" -eq 0 ]
+  [[ "$output" == "awake-lid-helper 1.0.1"* ]] || return 1
+  [[ "$output" == *"The setup is done"* ]] || return 1
 }
