@@ -80,7 +80,7 @@ The helper runs only programs that come with macOS, by their full paths, and you
 
 If it says `sleep is already disabled` or `unsafe or missing directory`, type `awake --version`.  Versions older than 4.1.1 could stop here by mistake, so if your number is lower, [update Awake](#updating), and then try the setup again.  If you have 4.1.1 or newer and it says `sleep is already disabled`, type `awake off`, and then try the setup again.
 
-If it says `account name cannot be represented safely`, your account's short name has a dot or another character the setup can't use, such as `jane.smith`.  You can still use `lid` and type your password each time.
+If it says `account name cannot be represented safely`, your account's short name, such as `jane.smith`, has a dot or another character the setup can't use.  You can still use `lid` and type your password each time.
 
 If it says `existing file retained`, an earlier setup is still there.  Type `awake uninstall-helper`, and then try the setup again.
 
@@ -147,7 +147,9 @@ awake --version
 
 If you installed it without Homebrew, go back to [Install it](../README.md#install-it) and run the same line again.
 
-If you ran `awake setup` before you had version 4.1.1, replace the helper, too, because updating Awake doesn't change it.  Until you do, Awake usually can't bring back a missing microphone by itself.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  To check, type `awake helper-status`.  The first line should say `awake-lid-helper 1.0.1`, because the helper has its own version number.
+If you finished the setup before you had version 4.1.1, replace the helper, too, because updating Awake doesn't change it.  Until you do, Awake usually can't bring back a missing microphone by itself.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  To check, type `awake helper-status`.  The first line should say `awake-lid-helper 1.0.1`, because the helper has its own version number.
+
+If the setup stopped with a message last time, there's no helper to replace, so type `awake setup`.
 
 In version 3, `awake 1` also kept your Mac awake with the lid closed.  Now you add the word `lid` for that.
 

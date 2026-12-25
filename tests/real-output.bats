@@ -71,11 +71,11 @@ EOF
 }
 
 # Runs the uninstall part of setup without root: stand-ins for every privileged command.
-uninstall_with() { # $1 = what pmset prints, $2 = 1 to leave a session's token behind
+uninstall_with() { # $1 = what pmset prints, $2 = a state file to leave behind
   export HOME_DIR="$BATS_TEST_TMPDIR/un$RANDOM"
   mkdir -p "$HOME_DIR/state"
   touch "$HOME_DIR/state/installed" "$HOME_DIR/rule" "$HOME_DIR/plist"
-  [ "${2:-0}" = 0 ] || touch "$HOME_DIR/state/token"
+  [ -z "${2:-}" ] || touch "$HOME_DIR/state/$2"
   printf '#!/bin/bash\necho "sleep override is not owned by this helper" >&2\nexit 1\n' >"$HOME_DIR/helper"
   printf '#!/bin/bash\n%s\n' "$1" >"$STUBS/pmset"
   printf '#!/bin/bash\necho 0:700\n' >"$STUBS/stat"
@@ -103,9 +103,11 @@ uninstall_with() { # $1 = what pmset prints, $2 = 1 to leave a session's token b
   uninstall_with 'exit 1'
   [ "$status" -ne 0 ]
   [ -e "$HOME_DIR/helper" ]
-  uninstall_with 'echo " SleepDisabled 0"' 1
-  [ "$status" -ne 0 ]
-  [ -e "$HOME_DIR/helper" ]
+  for left in token lock; do # running, and just starting
+    uninstall_with 'echo " SleepDisabled 0"' "$left"
+    [ "$status" -ne 0 ]
+    [ -e "$HOME_DIR/helper" ]
+  done
 }
 
 @test "the command and the helper agree on the helper's version" {

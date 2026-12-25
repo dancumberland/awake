@@ -13,8 +13,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Changed
 - `awake setup` tells you when the helper on your Mac is from an older version.
 
-### If you ran `awake setup` before this version
-Updating doesn't replace the helper, so you won't get the microphone repair until you do.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  After that, `awake helper-status` says `awake-lid-helper 1.0.1`.
+### If you finished `awake setup` before this version
+Updating doesn't replace the helper, so you won't get the microphone repair until you replace it yourself.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  After that, `awake helper-status` says `awake-lid-helper 1.0.1`.
 
 ## [4.1.0] - 2026-10-31
 

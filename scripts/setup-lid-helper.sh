@@ -45,9 +45,9 @@ if [[ "$1" == uninstall ]]; then
   [[ "$(/usr/bin/stat -f '%u:%Lp' "$STATE")" == '0:700' ]] || fail "unsafe state directory"
   # Restore before removing the only password-free recovery route.
   # The 4.1.0 helper refuses to stop on a Mac that doesn't list SleepDisabled, so
-  # check for ourselves that nothing is running and sleep is normal before going on.
+  # check for ourselves that nothing is starting or running, and that sleep is normal.
   if ! "$HELPER" stop; then
-    [[ ! -f "$STATE/token" && "$(sleep_disabled)" == 0 ]] || fail "could not restore sleep; installation retained"
+    [[ ! -e "$STATE/lock" && ! -f "$STATE/token" && "$(sleep_disabled)" == 0 ]] || fail "could not restore sleep; installation retained"
   fi
   /bin/launchctl bootout "system/$LABEL" >/dev/null 2>&1 || true
   /bin/rm -f "$RULE" "$PLIST" "$HELPER"
