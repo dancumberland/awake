@@ -1,8 +1,13 @@
 #!/bin/bash
 # Stand-in used ONLY when recording assets/demo.gif (see ../demo.mjs).  It never
 # becomes the administrator, and it isn't part of `awake`.  It acts like a Mac
-# where `awake setup` is done: the helper always answers, and nothing asks for a
-# password.  Anything else is run as the everyday user, with these stand-ins.
-[[ "$*" == *com.dancumberland.awake-lid* ]] && exit 0
-[[ "$1" == "-v" || "$*" == *awake-lid-guard* ]] && exit 0
-exec "$@"
+# where `awake setup` is done: the helper answers, and nothing asks for a
+# password.  Nothing else is allowed through.
+if [[ "$1 $2" == "-n /Library/PrivilegedHelperTools/com.dancumberland.awake-lid" ]]; then
+  case "$3" in
+  status) echo "awake-lid-helper 1.0.1"; exit 0 ;;
+  start) touch "$AWAKE_STATE_DIR.sleep-off"; exit 0 ;;
+  stop) rm -f "$AWAKE_STATE_DIR.sleep-off"; exit 0 ;;
+  esac
+fi
+exit 1

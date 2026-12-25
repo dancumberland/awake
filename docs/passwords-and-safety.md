@@ -22,7 +22,7 @@ Your Mac asks for your password, and Awake never sees it.  Nothing shows on the 
 | `awake 1` or `awake 1 unlock` | Yes, when it starts | No |
 | `awake 1 open` or `awake 1 unlock open` | No | No |
 | `awake off` | Yes, if sleep is still turned off | No |
-| Starting Awake again while it's on | Yes, and it can ask twice | No |
+| Typing `awake 1` again while it's on | Yes | No |
 | `awake status` or `awake helper-status` | No | No |
 | `awake setup` | Yes, once | No |
 | `awake uninstall-helper` | Not needed | Yes |
@@ -30,7 +30,7 @@ Your Mac asks for your password, and Awake never sees it.  Nothing shows on the 
 
 When the time runs out by itself, nothing asks for your password.
 
-If you don't enter your password when `awake 1` asks for it, Awake starts anyway, and closing the lid puts your Mac to sleep, as usual.
+If you don't enter your password when your Mac asks for it, Awake starts anyway, and closing the lid puts your Mac to sleep, as usual.  If `awake 1` was already on, nothing changes, and it keeps going.
 
 If your Mac doesn't have a lid, as with an iMac or a Mac mini, `awake 1` works like `awake 1 open`, so it won't ask for your password.
 
@@ -42,7 +42,7 @@ If your Mac doesn't have a lid, as with an iMac or a Mac mini, `awake 1` works l
 
 **`unlock`** sets the time before your screen saver starts to zero, which means never.  When the session ends, Awake puts back the number you had before.  If you choose a different number while Awake is running, it keeps yours.  (If you choose Never, Awake can't tell that from its own setting, so it puts the old number back.)  Your password settings stay the same.
 
-**`lid`** is left over from version 4, when you needed it to close the lid.  It does the same thing as leaving it out.
+**`lid`** is the word you added in version 4 to keep a closed Mac awake.  You can still type it, and it does the same thing as leaving it out.
 
 If you type `awake 1 open` while `awake 1` is running, Awake tells you to type `awake off` first, and the first session keeps going.
 
@@ -99,6 +99,7 @@ If it says `your lid helper is from an older version`, [replace the helper](#upd
 - **Awake crashes, and you've done the setup.**  The recovery job turns normal sleep back on.
 - **Awake crashes, and you haven't done the setup.**  Sleep can stay off, even after the time is up, until you type `awake off`.
 - **Awake crashes during `unlock`.**  A temporary job checks about every five seconds and puts your screen saver setting back.  Then it removes itself.
+- **Awake says it couldn't turn off lid sleep.**  Leave the lid open.  Your Mac may be set to ask for your password every time, and Awake can't answer in the background.  The setup may fix that, so type `awake off`, and then `awake setup`.
 - **You aren't sure.**  Type `awake status`.  If sleep is off and no session is running, it tells you.
 
 If you've done the setup and something other than Awake's helper turned sleep off, `awake off` can't turn it back on, and it tells you so.  This line can, and your Mac asks for your password:
@@ -119,9 +120,9 @@ You can still lock it yourself.  Awake won't type your password, undo a lock, or
 
 ## Using a Mac with the lid closed
 
-If you have an external monitor, a keyboard, a mouse, and power plugged in, macOS already lets you work with the lid closed.  Awake keeps the Mac from going to sleep while you're away.
+If you have an external monitor, a keyboard, a mouse, and power plugged in, macOS already lets you work with the lid closed.  Type `awake 1` to keep the Mac from going to sleep while you're away.
 
-For a laptop by itself, use `awake 1`.  Add `unlock` if an AI assistant or another program needs to use the screen while the lid is closed.  That worked in one test of about a minute on one laptop, where a program could still control the apps and take screenshots, so try it on your own Mac before you count on it.  If closing the lid locks your Mac, Awake doesn't undo that.
+`awake 1` works for a laptop by itself, too.  Add `unlock` if an AI assistant or another program needs to use the screen while the lid is closed.  That worked in one test of about a minute on one laptop, where a program could still control the apps and take screenshots, so try it on your own Mac before you count on it.  If closing the lid locks your Mac, Awake doesn't undo that.
 
 A closed Mac that's awake runs at full power with the screen off, so plug it in for anything long, and keep it out of a bag.  Awake doesn't check your battery or how hot your Mac is.
 
@@ -129,9 +130,9 @@ A closed Mac that's awake runs at full power with the screen off, so plug it in 
 
 Your Mac turns off its built-in microphone when you close the lid.  [On newer laptops, Apple builds that into the hardware](https://support.apple.com/guide/security/hardware-microphone-disconnect-secbbd20b00b/web), so no program can turn it back on while the lid is closed.  The camera is covered, so it can't see anything.  A microphone you plug in can keep working.
 
-The built-in microphone usually comes back when you open the lid, but once in a while it doesn't.  If Awake is still on, and the microphone was working when you started it, it checks about four seconds after you open the lid.  If the microphone is missing, Awake restarts your Mac's sound to bring it back.  The sound cuts out for a moment, so a call or a recording can lose its audio.
+The built-in microphone usually comes back when you open the lid, but once in a while it doesn't.  If Awake is still on, and the built-in microphone was working when you started Awake, Awake looks for it about four seconds after you open the lid.  If the microphone is missing, Awake restarts your Mac's sound to bring it back.  The sound cuts out for a moment, so a call or a recording can lose its audio.
 
-If the time ran out before you opened the lid, Awake can't do that for you.  Whenever the microphone is still missing, type this line:
+If the time ran out before you opened the lid, Awake can't do that for you.  In that case, or if the microphone is still missing after Awake tries, type this line:
 
 ```sh
 sudo killall coreaudiod
@@ -151,11 +152,11 @@ awake --version
 
 If you installed it without Homebrew, go back to [Install it](../README.md#install-it) and run the same line again.
 
-If you finished the setup before you had version 5, replace the helper, too, because updating Awake doesn't change it.  Until you do, Awake usually can't bring back a missing microphone by itself.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  To check, type `awake helper-status`.  The first line should say `awake-lid-helper 1.0.1`, because the helper has its own version number.
+In version 4, your Mac went to sleep if you closed the lid during `awake 1`.  Now it keeps running, and it can get hot in a bag.  `awake 1 open` does what `awake 1` used to do.
 
-If the setup stopped with a message last time, there's no helper to replace, so type `awake setup`.
+If you finished the setup before you had version 5, replace the helper, too, because updating Awake doesn't change it.  Until you do, Awake usually can't bring back a missing microphone by itself.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  To check, type `awake helper-status`.  The first line should say `awake-lid-helper 1.0.1`.  The helper has its own version number, so it won't match Awake's.
 
-In version 4, `awake 1` let your Mac go to sleep when you closed the lid.  Now it keeps your Mac awake, and `awake 1 open` does what `awake 1` used to do.
+If the setup has never finished on your Mac, there's no helper to replace, so type `awake setup`.
 
 ## Remove everything
 

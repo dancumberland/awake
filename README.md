@@ -17,12 +17,12 @@ If you don't have Awake yet, [install it](#install-it) first.
 
 <p><picture>
   <source media="(max-width: 600px)" srcset="assets/ways-phone.svg">
-  <img src="assets/ways.svg" width="840" alt="Four ways to use Awake.  With awake 1 or awake 1 unlock, you can close the lid.  The Mac stays on with the lid open or closed.  Keep it plugged in.  You'll need your password each time, until you run awake setup once.  With awake 1 open or awake 1 unlock open, the Mac and its screen stay on, and you don't need a password.  If you close the lid, the Mac goes to sleep.  Without unlock, the Mac may lock while you're away.  With unlock, it won't lock itself while you're away, so anybody nearby can use it.  Closing the lid may still lock it.">
+  <img src="assets/ways.svg" width="840" alt="Four ways to use Awake.  With awake 1 or awake 1 unlock, you can close the lid.  The Mac stays on with the lid open or closed.  Keep it plugged in.  You'll need your password each time, until you run awake setup once.  With awake 1 open or awake 1 unlock open, the Mac and its screen stay on, and you don't need a password.  If you close the lid, the Mac goes to sleep.  Without unlock, the Mac may lock while you're away.  With unlock, it won't lock itself while you're away, so anybody nearby can use it, but closing the lid may still lock it.">
 </picture></p>
 
 The number is how many hours you want, so `.5` is 30 minutes and `24` is a whole day.  If you type `awake` by itself, it asks you how long.
 
-A closed Mac that's awake can get hot, so plug it in, and keep it out of a bag.
+A closed Mac that's awake uses up its battery and can get hot, so plug it in, and keep it out of a bag.
 
 When your Mac goes to sleep, it pauses whatever it was doing.  When it locks, it keeps working, and it asks for your password when you come back.
 
@@ -30,7 +30,7 @@ When your Mac goes to sleep, it pauses whatever it was doing.  When it locks, it
 
 ![A drawing of Terminal that moves, with a laptop above it.  Someone types awake 1, and a sun comes up on the laptop's screen.  Awake says the Mac will stay awake for an hour, gives the time it ends, and says you can close the lid.  The lid closes, and the sun stays up.  The lid opens again.  They type awake status, and it says how much time is left.  They type awake off.  Awake says the Mac can sleep normally now, and the sun goes down.](assets/demo.gif)
 
-The words are what Awake prints after you've run [the setup](#close-the-lid).  Until then, it asks for your Mac password first.  The laptop and the sun are only in the drawing.
+These are the words Awake prints after you've run [the setup](#close-the-lid).  Until then, your Mac asks for your password first.
 
 You can close the Terminal window, and Awake keeps going until the time is up.  To stop it sooner, type `awake off`.
 
@@ -48,7 +48,7 @@ You'll use Terminal, an app that's already on your Mac.  You type a line, press 
    If your Mac says **Possible malware, Paste blocked**, that's [a warning from Apple](https://support.apple.com/en-us/127377) for people who haven't used Terminal in a while.  It comes up whatever the line says.  You can [read what this line runs](install.sh), or ask somebody you trust to read it, and then click **Paste Anyway**.
 
 3. Your Mac may ask for the password you use to log in, because you're adding a program.  The first time, it may also show a general warning from macOS that starts with `WARNING: Improper use of the sudo command`.  Nothing shows on the screen as you type the password, and Awake never sees it.  Press Return when you're done.  This only works if your account is an administrator on this Mac.
-4. When you see a line that starts with `Installed awake`, it worked.  Type `awake 1` and press Return.  If your Mac asks for your password, type it again, and then you can close the lid.
+4. When you see a line that starts with `Installed awake`, it worked.  Type `awake 1` and press Return.  If your Mac asks for your password, type it again.  When Awake says `You can close the lid`, plug your Mac in and close it.
 
 **If you already use Homebrew,** use these three lines instead.  Homebrew asks you to trust a new source before it installs from it, and the second line does that.
 
@@ -60,14 +60,14 @@ brew install awake
 
 ## Close the lid
 
-A Mac laptop usually goes to sleep when you close it.  While Awake is on, it keeps working.
+A Mac laptop usually goes to sleep when you close it.  If you type `awake 1` first, it keeps working with the lid closed.
 
 <p><picture>
   <source media="(max-width: 600px)" srcset="assets/lid-phone.svg">
   <img src="assets/lid.svg" width="840" alt="Three pictures.  Close the lid: type awake 1, enter your Mac password, and your Mac keeps working for an hour.  Keep it plugged in.  Open it again: the microphone goes off while the lid is closed.  If it stays off, awake status tells you how to fix it.  Skip the password: if you like, type awake setup once, and Awake won't ask for your password each time.">
 </picture></p>
 
-Awake changes a sleep setting for the whole computer, so your Mac asks for your password when you start it, and again if you stop it early.  Before you close the lid, check that Awake says `You can close the lid`.  If you plan to leave the lid open, type `awake 1 open`, and you won't need your password.
+Awake changes a sleep setting for the whole computer, so your Mac asks for your password when you type `awake 1`, and again if you stop it early.  Before you close the lid, check that Awake says `You can close the lid`.  If you plan to leave the lid open, type `awake 1 open`, and you won't need your password.
 
 If you'd rather not type your password each time, you can run the setup.  If Awake is on, type `awake off` first.  Then type this:
 
@@ -79,7 +79,7 @@ Nothing shows on the screen as you type your password.  The setup can take up to
 
 - **Plug it in, and keep it out of a bag.**  A closed Mac that's awake runs at full power, so it can get hot and use up its battery.  Awake doesn't check your battery or how hot your Mac is.
 - **Closing the lid may still lock your Mac,** even with `unlock`.  It keeps working while it's locked.
-- **Your Mac turns off its built-in microphone while the lid is closed.**  Plug in another microphone if you need to record.  If Awake is still on when you open the lid, and the built-in one doesn't come back, Awake restarts your Mac's sound for you.  The sound cuts out for a moment, so a call or a recording can lose its audio.  If the microphone is still missing after about ten seconds, type `awake status`, and it gives you a line to type.
+- **Your Mac turns off its built-in microphone while the lid is closed.**  Plug in another microphone if you need to record.  If the built-in one hasn't come back about ten seconds after you open the lid, type `awake status`, and it gives you a line to type.
 - **If your Mac restarts or crashes while Awake is on,** open Terminal and type `awake off`.  If you haven't run the setup, your Mac may not go to sleep until you type `awake off`.
 - **If your Mac doesn't have a lid,** as with an iMac or a Mac mini, `awake 1` won't ask for your password, and you can skip the setup.
 
@@ -89,7 +89,7 @@ Nothing shows on the screen as you type your password.  The setup can take up to
 
 <p><picture>
   <source media="(max-width: 600px)" srcset="assets/commands-phone.svg">
-  <img src="assets/commands.svg" width="840" alt="How a command fits together.  Start with awake.  Add a number for how many hours.  Add unlock, and your Mac won't lock while you're away.  You can close the lid, unless you add open.  The list under this picture has every command as text.">
+  <img src="assets/commands.svg" width="840" alt="How a command fits together.  Start with awake.  Add a number for how many hours.  Add unlock, and your Mac won't lock itself while you're away.  Add open, and your Mac stays awake only with the lid open.  The list under this picture has every command as text.">
 </picture></p>
 
 <details>
@@ -117,11 +117,11 @@ Nothing shows on the screen as you type your password.  The setup can take up to
 
 If you start Awake again while it's already on, the new command replaces the old one.  To change to `open`, type `awake off` first.
 
-In version 4, you had to add the word `lid` before you could close the lid.  You can still type it, and it does the same thing as leaving it out.
+In version 4, your Mac went to sleep if you closed the lid during `awake 1`.  Now it keeps running, so keep it out of a bag.  If you'd rather have it sleep, type `awake 1 open`.  You can still type the word `lid`, and it does the same thing as leaving it out.
 
 ## What it changes on your Mac
 
-- **`awake 1`** turns off sleep for the whole Mac, and turns it back on when the time is up.  It can also restart your Mac's sound when you open the lid.
+- **`awake 1`** turns off sleep for the whole Mac, and turns it back on when the time is up.  If the built-in microphone doesn't come back when you open the lid, Awake restarts your Mac's sound.  The sound cuts out for a moment, so a call or a recording can lose its audio.
 - **`open`** leaves your sleep settings alone.  Awake runs `caffeinate`, a command that comes with every Mac, and your Mac still goes to sleep when you close the lid.
 - **`unlock`** tells your screen saver not to start, and puts your setting back when the time is up.  Your password settings stay the same.  While it's on, anybody who walks up to your Mac can use it.
 - **`awake setup`** adds a small helper that can start, stop, and check Awake without your password.  It also adds a check that runs about every five seconds, even when you aren't using Awake.  If Awake crashes or your Mac restarts while Awake is on, the check turns normal sleep back on.  Both stay on your Mac until you type `awake uninstall-helper`.
