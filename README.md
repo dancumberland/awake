@@ -62,7 +62,7 @@ A Mac laptop goes to sleep when you close it.  Add the word `lid`, and it keeps 
 
 <p><picture>
   <source media="(max-width: 600px)" srcset="assets/lid-phone.svg">
-  <img src="assets/lid.svg" width="840" alt="Three pictures.  Close the lid: type awake 1 lid, enter your Mac password, and your Mac keeps working for an hour.  Keep it plugged in.  Open it again: the microphone goes off while the lid is closed.  If it stays off, awake status tells you how to fix it.  Skip the password: if you like, type awake setup once, after the lid command is done, and it won't ask for your password from then on.">
+  <img src="assets/lid.svg" width="840" alt="Three pictures.  Close the lid: type awake 1 lid, enter your Mac password, and your Mac keeps working for an hour.  Keep it plugged in.  Open it again: the microphone goes off while the lid is closed.  If it stays off, awake status tells you how to fix it.  Skip the password: if you like, type awake setup once, and it won't ask for your password from then on.">
 </picture></p>
 
 `lid` changes a sleep setting for the whole computer, so your Mac asks for your password when you type `awake 1 lid`, and again if you stop it early.  Before you close the lid, check that Awake says `lid can be CLOSED`.
@@ -73,11 +73,11 @@ If you'd rather not type your password each time, you can run the setup.  If `li
 awake setup
 ```
 
-Nothing shows on the screen as you type your password.  After that, `lid` won't ask, and it can run for up to 24 hours at a time.  If the setup stops with a message, [look here](docs/passwords-and-safety.md#if-the-setup-stops).
+Nothing shows on the screen as you type your password.  The setup can take up to half a minute, and it prints several lines.  When you see one that starts with `Installed for`, it worked.  After that, `lid` won't ask for your password, and it can run for up to 24 hours at a time.  If the setup stops with a message, [look here](docs/passwords-and-safety.md#if-the-setup-stops).  If you ran the setup before version 4.1.1, [replace the helper it added](docs/passwords-and-safety.md#updating).
 
 - **Plug it in, and keep it out of a bag.**  A closed Mac that's awake runs at full power, so it can get hot and use up its battery.  Awake doesn't check your battery or how hot your Mac is.
 - **Closing the lid may still lock your Mac,** even with `unlock`.  It keeps working while it's locked.
-- **Your Mac turns off its built-in microphone while the lid is closed.**  Plug in another microphone if you need to record.  If the built-in one doesn't come back when you open the lid, Awake restarts your Mac's sound to bring it back, as long as its time isn't up.  If it's still missing after that, type `awake status`, and it gives you a line to type.
+- **Your Mac turns off its built-in microphone while the lid is closed.**  Plug in another microphone if you need to record.  If Awake is still on when you open the lid, and the built-in one doesn't come back, Awake restarts your Mac's sound for you.  The sound cuts out for a moment, so a call or a recording can lose its audio.  If the microphone is still missing after about ten seconds, type `awake status`, and it gives you a line to type.
 - **If your Mac restarts or crashes while `lid` is on,** open Terminal and type `awake off`.  If you haven't run the setup, your Mac may not go to sleep until you type `awake off`.
 
 <a id="usage"></a>
@@ -118,7 +118,7 @@ If you start Awake again while it's already on, the new command replaces the old
 
 - **`awake 1`** doesn't change any settings.  It runs `caffeinate`, a command that comes with every Mac.
 - **`unlock`** tells your screen saver not to start, and puts your setting back when the time is up.  Your password settings stay the same.  While it's on, anybody who walks up to your Mac can use it.
-- **`lid`** turns off sleep for the whole Mac, and turns it back on when the time is up.
+- **`lid`** turns off sleep for the whole Mac, and turns it back on when the time is up.  It can also restart your Mac's sound when you open the lid.
 - **`awake setup`** adds a small helper that can start, stop, and check `lid` without your password.  It also adds a check that runs about every five seconds, even when you aren't using Awake.  If Awake crashes or your Mac restarts while `lid` is on, the check turns normal sleep back on.  Both stay on your Mac until you type `awake uninstall-helper`.
 
 [Passwords and safety](docs/passwords-and-safety.md) covers when your Mac asks for your password, what runs as the administrator, the files Awake adds, and what happens after a crash or a restart.

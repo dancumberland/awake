@@ -16,7 +16,8 @@ fail() {
 now() { /bin/date +%s; }
 boot_id() { /usr/sbin/sysctl -n kern.boottime; }
 # A Mac that has never turned sleep off doesn't list SleepDisabled, which means 0.
-sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ { v = $2 } END { print v + 0 }'; }
+# No answer at all prints nothing, so it never counts as normal sleep.
+sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk 'NF { any = 1 } $1 == "SleepDisabled" { v = $2 } END { if (any) print v + 0 }'; }
 set_sleep() { /usr/bin/pmset -a disablesleep "$1"; }
 log_event() {
   printf '%s %s\n' "$(/bin/date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >>"$STATE/events.log" || true

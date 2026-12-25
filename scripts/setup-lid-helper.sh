@@ -18,7 +18,8 @@ fail() {
   exit 1
 }
 # A Mac that has never turned sleep off doesn't list SleepDisabled, which means 0.
-sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk '/SleepDisabled/ { v = $2 } END { print v + 0 }'; }
+# No answer at all prints nothing, so it never counts as normal sleep.
+sleep_disabled() { /usr/bin/pmset -g | /usr/bin/awk 'NF { any = 1 } $1 == "SleepDisabled" { v = $2 } END { if (any) print v + 0 }'; }
 secure_parent() {
   local path="$1" owner mode
   [[ -d "$path" && ! -L "$path" ]] || fail "unsafe or missing directory: $path"
@@ -43,7 +44,11 @@ if [[ "$1" == uninstall ]]; then
   [[ -f "$STATE/installed" && ! -L "$STATE" ]] || fail "no owned installation receipt found"
   [[ "$(/usr/bin/stat -f '%u:%Lp' "$STATE")" == '0:700' ]] || fail "unsafe state directory"
   # Restore before removing the only password-free recovery route.
-  "$HELPER" stop || fail "could not restore sleep; installation retained"
+  # The 4.1.0 helper refuses to stop on a Mac that doesn't list SleepDisabled, so
+  # check for ourselves that nothing is running and sleep is normal before going on.
+  if ! "$HELPER" stop; then
+    [[ ! -f "$STATE/token" && "$(sleep_disabled)" == 0 ]] || fail "could not restore sleep; installation retained"
+  fi
   /bin/launchctl bootout "system/$LABEL" >/dev/null 2>&1 || true
   /bin/rm -f "$RULE" "$PLIST" "$HELPER"
   /usr/sbin/visudo -c

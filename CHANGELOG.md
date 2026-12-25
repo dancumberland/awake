@@ -5,13 +5,16 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ## [4.1.1] - 2026-12-24
 
 ### Fixed
-- Awake brings the built-in microphone back when you open the lid during a `lid` session.  Its lid check stopped reading too early and almost always took a closed lid for an open one, so the repair hardly ever ran.
-- `awake setup` works on a Mac that has never turned sleep off.  Those Macs don't list the setting, and setup stopped with "sleep is already disabled."
-- `awake setup` makes `/Library/PrivilegedHelperTools` if your Mac doesn't have it yet.
-- If you type `awake` and press Return without an answer, it asks for a number of hours.  It used to print a raw error.
+- If the built-in microphone doesn't come back when you open the lid during a `lid` session, Awake restarts your Mac's sound to bring it back.  It was supposed to do this already, but its lid check almost always mistook a closed lid for an open one, so the repair hardly ever ran.
+- `awake setup` works on a Mac that has never turned sleep off.  It used to stop with `sleep is already disabled`, because macOS doesn't list that sleep setting on those Macs, and the setup took that to mean sleep was off.
+- `awake setup` makes the folder `/Library/PrivilegedHelperTools` if your Mac doesn't have it yet.  It used to stop with `unsafe or missing directory`.
+- If you press Return without typing anything when `awake` asks how long, it tells you to give a number of hours, and then it stops.  It used to print a raw error.
+
+### Changed
+- `awake setup` tells you when the helper on your Mac is from an older version.
 
 ### If you ran `awake setup` before this version
-Updating doesn't replace the helper.  Type `awake uninstall-helper`, and then `awake setup`.  After that, `awake helper-status` says `awake-lid-helper 1.0.1`.
+Updating doesn't replace the helper, so you won't get the microphone repair until you do.  Type `awake off`, then `awake uninstall-helper`, and then `awake setup`.  After that, `awake helper-status` says `awake-lid-helper 1.0.1`.
 
 ## [4.1.0] - 2026-10-31
 

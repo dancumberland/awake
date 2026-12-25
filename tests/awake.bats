@@ -74,7 +74,7 @@ echo "sudo $*" >>"$SUDO_LOG"
 if [[ "$1" == -n && "${2:-}" == /Library/PrivilegedHelperTools/com.dancumberland.awake-lid ]]; then
   [[ "${FAKE_HELPER_READY:-0}" == 1 ]] || exit 1
   case "${3:-}" in
-  status) echo 'awake-lid-helper 1.0.1'; exit 0 ;;
+  status) echo "awake-lid-helper ${FAKE_HELPER_VERSION:-1.0.1}"; echo 'lease inactive'; exit 0 ;;
   start) echo 1 >"$PMSET_STATE_FILE"; exit 0 ;;
   stop) echo 0 >"$PMSET_STATE_FILE"; exit 0 ;;
   esac
@@ -694,6 +694,18 @@ teardown() {
   [ "$status" -eq 0 ]
   [ "$(cat "$PMSET_STATE_FILE")" = 0 ]
   ! grep -q 'sudo -v' "$SUDO_LOG"
+}
+
+@test "setup says so when the helper on this Mac is from an older version" {
+  export FAKE_HELPER_READY=1
+  run "$AWAKE" setup
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already installed"* ]]
+  export FAKE_HELPER_VERSION=1.0.0
+  run "$AWAKE" setup
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"older version"*"awake uninstall-helper"* ]]
+  ! grep -q 'setup-lid-helper.sh' "$SUDO_LOG"
 }
 
 @test "helper duration limit rejects before changing state" {

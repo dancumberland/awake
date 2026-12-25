@@ -49,9 +49,15 @@ EOF
     [ "$(bash -c "$body; sleep_disabled")" = 0 ]
     printf '#!/bin/bash\necho "System-wide power settings:"\nprintf " SleepDisabled\\t\\t1\\n"\n' >"$STUBS/pmset"
     [ "$(bash -c "$body; sleep_disabled")" = 1 ]
+    # An app's name on the "sleep prevented by" line isn't the setting.
+    printf '#!/bin/bash\nprintf " SleepDisabled\\t\\t1\\n sleep 0 (sleep prevented by SleepDisabledHelper)\\n"\n' >"$STUBS/pmset"
+    [ "$(bash -c "$body; sleep_disabled")" = 1 ]
+    # No answer, or a failure, must never count as normal sleep.
+    printf '#!/bin/bash\nexit 1\n' >"$STUBS/pmset"
+    [ "$(bash -c "$body; sleep_disabled")" = "" ]
   done
   # Setup asks through that one function, every time.
-  [ "$(grep -c '/SleepDisabled/' "$REPO/scripts/setup-lid-helper.sh")" -eq 1 ]
+  [ "$(grep -c '== "SleepDisabled"' "$REPO/scripts/setup-lid-helper.sh")" -eq 1 ]
 }
 
 @test "pressing Return at the question asks for a number instead of printing a raw error" {
@@ -59,4 +65,51 @@ EOF
   [ "$status" -ne 0 ]
   [[ "$output" == *"please give a positive number of hours"* ]]
   [[ "$output" != *"unbound variable"* ]]
+  run bash -c 'PATH="$1:$PATH" "$2" <&-' _ "$STUBS" "$REPO/bin/awake"
+  [ "$status" -ne 0 ]
+  [[ "$output" != *"unbound variable"* ]]
+}
+
+# Runs the uninstall part of setup without root: stand-ins for every privileged command.
+uninstall_with() { # $1 = what pmset prints, $2 = 1 to leave a session's token behind
+  export HOME_DIR="$BATS_TEST_TMPDIR/un$RANDOM"
+  mkdir -p "$HOME_DIR/state"
+  touch "$HOME_DIR/state/installed" "$HOME_DIR/rule" "$HOME_DIR/plist"
+  [ "${2:-0}" = 0 ] || touch "$HOME_DIR/state/token"
+  printf '#!/bin/bash\necho "sleep override is not owned by this helper" >&2\nexit 1\n' >"$HOME_DIR/helper"
+  printf '#!/bin/bash\n%s\n' "$1" >"$STUBS/pmset"
+  printf '#!/bin/bash\necho 0:700\n' >"$STUBS/stat"
+  printf '#!/bin/bash\nexit 0\n' >"$STUBS/ok"
+  chmod +x "$STUBS"/* "$HOME_DIR/helper"
+  sed -e 's#^\[\[ $EUID -eq 0 \]\].*#:#' -e 's#^secure_parent /.*#:#' \
+    -e "s#^HELPER=.*#HELPER=$HOME_DIR/helper#" -e "s#^RULE=.*#RULE=$HOME_DIR/rule#" \
+    -e "s#^PLIST=.*#PLIST=$HOME_DIR/plist#" -e "s#^STATE=.*#STATE=$HOME_DIR/state#" \
+    -e "s#/usr/bin/pmset#$STUBS/pmset#g" -e "s#/usr/bin/stat#$STUBS/stat#g" \
+    -e "s#/bin/launchctl#$STUBS/ok#g" -e "s#/usr/sbin/visudo#$STUBS/ok#g" \
+    "$REPO/scripts/setup-lid-helper.sh" >"$HOME_DIR/setup"
+  run /bin/bash -p "$HOME_DIR/setup" uninstall
+}
+
+@test "uninstall gets past an old helper that can't read a Mac without the sleep setting" {
+  uninstall_with 'echo " standby 1"'
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME_DIR/helper" ]
+}
+
+@test "uninstall keeps the helper when sleep is off, unknown, or a session is running" {
+  uninstall_with 'echo " SleepDisabled 1"'
+  [ "$status" -ne 0 ]
+  [ -e "$HOME_DIR/helper" ]
+  uninstall_with 'exit 1'
+  [ "$status" -ne 0 ]
+  [ -e "$HOME_DIR/helper" ]
+  uninstall_with 'echo " SleepDisabled 0"' 1
+  [ "$status" -ne 0 ]
+  [ -e "$HOME_DIR/helper" ]
+}
+
+@test "the command and the helper agree on the helper's version" {
+  v=$(sed -n 's/^LID_HELPER_VERSION="\([^"]*\)".*/\1/p' "$REPO/bin/awake")
+  [ -n "$v" ]
+  grep -q "echo \"awake-lid-helper $v\"" "$REPO/libexec/awake-lid-helper"
 }

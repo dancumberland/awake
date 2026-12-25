@@ -35,6 +35,7 @@ MICFILE="$STATE/mic"
 UNLOCKDIR="$STATE/unlock"
 SCRIPT_PATH="${BASH_SOURCE[0]}"
 LID_HELPER=/Library/PrivilegedHelperTools/com.dancumberland.awake-lid
+LID_HELPER_VERSION="1.0.1" # must match the version in libexec/awake-lid-helper
 RECOVERY_LABEL="com.dancumberland.awake.unlock.$(printf %s "$STATE" | cksum | awk '{print $1}')"
 RECOVERY_DOMAIN="gui/$(id -u)"
 RECOVERY_PLIST="${AWAKE_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}/$RECOVERY_LABEL.plist"
@@ -424,7 +425,7 @@ lid_helper_ready() {
 }
 
 run_helper_setup() {
-  local action="$1" resolved="$SCRIPT_PATH" parent installer
+  local action="$1" resolved="$SCRIPT_PATH" parent installer helper
   while [[ -L "$resolved" ]]; do
     parent=$(cd "$(dirname "$resolved")" && pwd -P)
     resolved=$(readlink "$resolved")
@@ -436,6 +437,9 @@ run_helper_setup() {
   if [[ ! -f "$installer" ]]; then installer="$parent/libexec/awake/setup-lid-helper.sh"; fi
   [[ -f "$installer" ]] || die "setup files are missing; reinstall awake with Homebrew or the bundled standalone installer."
   if [[ "$action" == install ]] && lid_helper_ready; then
+    helper=$(sudo -n "$LID_HELPER" status 2>/dev/null) || true
+    [[ "${helper%%$'\n'*}" == "awake-lid-helper $LID_HELPER_VERSION" ]] ||
+      die "your lid helper is from an older version. Type awake off, then awake uninstall-helper, and then awake setup."
     echo "Awake lid helper is already installed and available for this account."
     return 0
   fi
@@ -590,6 +594,7 @@ if [[ -z "$hours" ]]; then
   if ((lid_requested == 0)); then
     echo 'Optional: add lid for laptop-only lid-sleep suppression (one-time setup available).'
   fi
+  answer=()
   read -rp "Keep Mac awake for how long? " -a answer || true
   # macOS's bash calls an empty answer an error under set -u, so ask first.
   ((${#answer[@]} == 0)) || parse_start_args "${answer[@]}"
