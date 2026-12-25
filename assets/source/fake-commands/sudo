@@ -1,11 +1,8 @@
 #!/bin/bash
-# Stub used ONLY when recording assets/demo.gif (see ../demo.mjs).
-# Never elevates to real root — just runs the given command as the current
-# user, so the recording can show a successful lid-close session with no real
-# password prompt and no real system changes. Not shipped as part of `awake`
-# itself; lives here purely to make the demo reproducible.
-if [[ "$1" == "-v" ]]; then
-  exit 0
-fi
-[[ "$*" == *"awake-lid-guard"* ]] && exit 0
+# Stand-in used ONLY when recording assets/demo.gif (see ../demo.mjs).  It never
+# becomes the administrator, and it isn't part of `awake`.  It acts like a Mac
+# where `awake setup` is done: the helper always answers, and nothing asks for a
+# password.  Anything else is run as the everyday user, with these stand-ins.
+[[ "$*" == *com.dancumberland.awake-lid* ]] && exit 0
+[[ "$1" == "-v" || "$*" == *awake-lid-guard* ]] && exit 0
 exec "$@"

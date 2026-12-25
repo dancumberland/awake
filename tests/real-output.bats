@@ -115,3 +115,16 @@ uninstall_with() { # $1 = what pmset prints, $2 = a state file to leave behind
   [ -n "$v" ]
   grep -q "echo \"awake-lid-helper $v\"" "$REPO/libexec/awake-lid-helper"
 }
+
+# This one asks the Mac it runs on, with no stand-ins, and changes nothing.
+@test "a MacBook has a lid, and other Macs don't" {
+  model=$(system_profiler SPHardwareDataType | sed -n 's/^ *Model Name: //p')
+  [ -n "$model" ]
+  want=1
+  [[ "$model" == MacBook* ]] && want=0
+  body=$(sed -n '/^has_lid() {/,/^}/p' "$REPO/bin/awake")
+  [ -n "$body" ]
+  run bash -c "set -o pipefail; $body; has_lid"
+  echo "model: $model, has_lid: $status"
+  [ "$status" -eq "$want" ]
+}

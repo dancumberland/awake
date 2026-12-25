@@ -133,6 +133,6 @@ done
 echo "Verified: timed expiry and actual scheduled killed-worker recovery; normal sleep restored."
 printf 'uid=%s\nhelper_sha256=%s\n' "$SUDO_UID" "$(/usr/bin/shasum -a 256 "$HELPER" | /usr/bin/awk '{print $1}')" >"$STATE/installed"
 complete=1
-echo "Installed for $ACCOUNT. Future awake lid sessions can use the narrow helper without a password."
+echo "Installed for $ACCOUNT. From now on, awake won't ask for your password."
 echo "Allowed operations: start 1..86400 seconds, stop owned session, status."
 echo "Uninstall: sudo $0 uninstall"
