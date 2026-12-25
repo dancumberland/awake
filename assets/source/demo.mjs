@@ -7,12 +7,12 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 const here = path.dirname(new URL(import.meta.url).pathname), repo = path.join(here, '../..');
 const { chromium } = createRequire(path.join(process.argv[2], 'x.js'))('playwright');
 const fonts = process.argv[3], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awake-demo-'));
-const COLS = 48, bin = path.join(repo, 'bin/awake');
+const COLS = 38, bin = path.join(repo, 'bin/awake');
 const env = { ...process.env, PATH: `${path.join(here, 'fake-commands')}:/usr/bin:/bin:/usr/sbin:/sbin`, AWAKE_STATE_DIR: path.join(tmp, 'state'), AWAKE_LAUNCH_AGENTS_DIR: path.join(tmp, 'agents') };
 const run = (...a) => execFileSync('/bin/bash', [bin, ...a], { env, encoding: 'utf8' }).trimEnd();
 const said = { 'awake 1': run('1') }; execFileSync('sleep', ['2']); said['awake status'] = run('status'); said['awake off'] = run('off');
 
-// Wrap at the width of the window, between words.
+// Wrap at the width of the window, between words.  "awake off" and the time each stay on one line.
 const wide = (s) => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].reduce((n, g) => n + (/\p{Extended_Pictographic}/u.test(g.segment) ? 2 : 1), 0);
 const wrap = (text) => text.split('\n').flatMap((line) => { const out = []; let cur = ''; for (const w of line.split(/(?<= )/)) { if (wide((cur + w).trimEnd()) > COLS) { out.push(cur.trimEnd()); cur = ''; } cur += w; } return [...out, cur.trimEnd()]; });
 
@@ -21,7 +21,7 @@ const ease = (t) => 1 - (1 - t) ** 3;
 let lines = [], sun = 0;
 const show = (typing, ms) => hold({ lines: [...lines], typing, sun }, ms);
 const type = (cmd) => { show('', 700); for (let i = 1; i <= cmd.length; i++) show(cmd.slice(0, i), i === cmd.length ? 600 : 80); lines.push({ cmd }); };
-const answer = (cmd) => lines.push(...wrap(said[cmd]).map((t) => ({ t })));
+const answer = (cmd) => lines.push(...wrap(said[cmd].replace(/awake off|\d [AP]M/g, (s) => s.replace(' ', '\u00a0'))).map((t) => ({ t })));
 const move = (to) => { const from = sun, n = 14; for (let i = 1; i <= n; i++) { sun = from + (to - from) * ease(i / n); show('', 60); } };
 const one = () => { type('awake 1'); answer('awake 1'); move(1); show('', 2200); type('awake status'); answer('awake status'); };
 // The first frame is the one people see if they've turned moving pictures off, so start with the sun up.
@@ -32,11 +32,11 @@ const face = (n, f, w) => `@font-face{font-family:${n};font-weight:${w};src:url(
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/ /g, '\u00a0');
 const rows = Math.max(...frames.map((f) => f.lines.length + 1));
 const page = `<style>${face('M', 'SplineSansMono-400.ttf', 400)}${face('M', 'SplineSansMono-700.ttf', 700)}
-*{margin:0;box-sizing:border-box}body{width:840px;background:#1F595F;overflow:hidden;position:relative;font:400 26.4px/36px M;color:#FAF1DE}
+*{margin:0;box-sizing:border-box}body{width:840px;background:#1F595F;overflow:hidden;position:relative;font:400 33px/44px M;color:#FAF1DE}
 .sky{height:150px}.sun{position:absolute;left:560px;width:236px;height:236px;border-radius:50%;background:#EDAC2E}
-.win{position:relative;background:#153E44;height:${rows * 36 + 68}px;padding:32px 36px}.win div{height:36px;white-space:pre}.p{color:#9CB8A6}.c{color:#EDAC2E;font-weight:700}i{display:inline-block;width:15px;height:29px;background:#FAF1DE;vertical-align:-5px;margin-left:1px}</style>
+.win{position:relative;background:#153E44;height:${rows * 44 + 68}px;padding:32px 36px}.win div{height:44px;white-space:pre}.p{color:#9CB8A6}.c{color:#EDAC2E;font-weight:700}i{display:inline-block;width:19px;height:36px;background:#FAF1DE;vertical-align:-6px;margin-left:1px}</style>
 <div class="sun"></div><div class="sky"></div><div class="win"></div>`;
-const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 840, height: 150 + rows * 36 + 68 }, deviceScaleFactor: 2 });
+const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 840, height: 150 + rows * 44 + 68 }, deviceScaleFactor: 2 });
 await p.setContent(page); await p.evaluate(() => document.fonts.ready);
 const list = [];
 for (const [i, f] of frames.entries()) {
