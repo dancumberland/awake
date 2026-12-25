@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stand-in used ONLY when recording assets/demo.gif.  It answers like a laptop
+# with its lid open, so the recording says the same thing on any Mac.
+echo '  "AppleClamshellState" = No'

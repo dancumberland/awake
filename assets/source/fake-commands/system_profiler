@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stand-in used ONLY when recording assets/demo.gif.  It lists no microphones,
+# so the recording doesn't depend on the ones this Mac has.
+exit 0

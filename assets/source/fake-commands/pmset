@@ -1,9 +1,7 @@
 #!/bin/bash
-# Stub used ONLY when recording assets/demo.gif (see the sudo stand-in for why).
-# Reports SleepDisabled as always 0 and accepts writes as no-ops, so the
-# recording never touches the real Mac's sleep settings.
-if [[ "$1" == "-g" ]]; then
-  printf ' SleepDisabled\t\t0\n'
-  exit 0
-fi
-exit 0
+# Stand-in used ONLY when recording assets/demo.gif.  It says sleep is off while
+# the pretend helper is on, and it never touches the real Mac's sleep settings.
+[[ "$1" == "-g" ]] || exit 0
+off=0
+[[ -f "$AWAKE_STATE_DIR.sleep-off" ]] && off=1
+printf ' SleepDisabled\t\t%s\n' "$off"

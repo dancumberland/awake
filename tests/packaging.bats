@@ -6,11 +6,11 @@ setup() {
   export AWAKE_STATE_DIR="$BATS_TEST_TMPDIR/state"
   export PACKAGE_SUDO_LOG="$BATS_TEST_TMPDIR/sudo.log"
   export PACKAGE_FIXTURE="$BATS_TEST_TMPDIR/release.tgz"
-  mkdir -p "$AWAKE_INSTALL_PREFIX" "$BATS_TEST_TMPDIR/stubs" "$BATS_TEST_TMPDIR/awake-4.1.0/bin" "$BATS_TEST_TMPDIR/awake-4.1.0/libexec" "$BATS_TEST_TMPDIR/awake-4.1.0/scripts"
-  cp "$REPO/bin/awake" "$BATS_TEST_TMPDIR/awake-4.1.0/bin/awake"
-  cp "$REPO/libexec/awake-lid-helper" "$BATS_TEST_TMPDIR/awake-4.1.0/libexec/awake-lid-helper"
-  cp "$REPO/scripts/setup-lid-helper.sh" "$BATS_TEST_TMPDIR/awake-4.1.0/scripts/setup-lid-helper.sh"
-  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-4.1.0
+  mkdir -p "$AWAKE_INSTALL_PREFIX" "$BATS_TEST_TMPDIR/stubs" "$BATS_TEST_TMPDIR/awake-5.0.0/bin" "$BATS_TEST_TMPDIR/awake-5.0.0/libexec" "$BATS_TEST_TMPDIR/awake-5.0.0/scripts"
+  cp "$REPO/bin/awake" "$BATS_TEST_TMPDIR/awake-5.0.0/bin/awake"
+  cp "$REPO/libexec/awake-lid-helper" "$BATS_TEST_TMPDIR/awake-5.0.0/libexec/awake-lid-helper"
+  cp "$REPO/scripts/setup-lid-helper.sh" "$BATS_TEST_TMPDIR/awake-5.0.0/scripts/setup-lid-helper.sh"
+  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-5.0.0
   cat >"$BATS_TEST_TMPDIR/stubs/curl" <<'SH'
 #!/bin/bash
 while [[ $# -gt 0 ]]; do
@@ -37,7 +37,7 @@ SH
   [ ! -f "$PACKAGE_SUDO_LOG" ]
   run "$AWAKE_INSTALL_PREFIX/bin/awake" --version
   [ "$status" -eq 0 ]
-  [[ "$output" == *"awake 4.1.0"* ]]
+  [[ "$output" == *"awake 5.0.0"* ]] || return 1
   run "$AWAKE_INSTALL_PREFIX/bin/awake" setup
   [ "$status" -eq 0 ]
   grep -q "$AWAKE_INSTALL_PREFIX/libexec/awake/setup-lid-helper.sh install" "$PACKAGE_SUDO_LOG"
@@ -48,8 +48,8 @@ SH
   [ "$status" -eq 0 ]
   run "$AWAKE_INSTALL_PREFIX/libexec/awake/setup-lid-helper.sh" install
   [ "$status" -ne 0 ]
-  [[ "$output" == *"run with sudo"* ]]
-  [[ "$output" != *"No such file"* ]]
+  [[ "$output" == *"run with sudo"* ]] || return 1
+  [[ "$output" != *"No such file"* ]] || return 1
 }
 
 @test "Homebrew layout locates both helper and installer in libexec" {
@@ -62,12 +62,12 @@ SH
   grep -q "$AWAKE_INSTALL_PREFIX/libexec/setup-lid-helper.sh install" "$PACKAGE_SUDO_LOG"
   run "$AWAKE_INSTALL_PREFIX/libexec/setup-lid-helper.sh" install
   [ "$status" -ne 0 ]
-  [[ "$output" == *"run with sudo"* ]]
+  [[ "$output" == *"run with sudo"* ]] || return 1
 }
 
 @test "incomplete release cannot replace an existing command" {
-  rm "$BATS_TEST_TMPDIR/awake-4.1.0/libexec/awake-lid-helper"
-  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-4.1.0
+  rm "$BATS_TEST_TMPDIR/awake-5.0.0/libexec/awake-lid-helper"
+  tar -czf "$PACKAGE_FIXTURE" -C "$BATS_TEST_TMPDIR" awake-5.0.0
   mkdir "$AWAKE_INSTALL_PREFIX/bin"
   echo original >"$AWAKE_INSTALL_PREFIX/bin/awake"
   run "$REPO/install.sh"
@@ -81,7 +81,7 @@ SH
   ln -s "$BATS_TEST_TMPDIR/other-command" "$AWAKE_INSTALL_PREFIX/bin/awake"
   run "$REPO/install.sh"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"is a symlink"* ]]
+  [[ "$output" == *"nothing was installed"* ]] || return 1
   [ -L "$AWAKE_INSTALL_PREFIX/bin/awake" ]
   [ "$(cat "$BATS_TEST_TMPDIR/other-command")" = original ]
 }
